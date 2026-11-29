@@ -92,6 +92,7 @@ const MODULES = {
       '.github/scripts/review-markers.test.sh',
       'packages/ci-fix-guard',
       'docs/adr/0017-ci-fix-checked-by-test-results.md',
+      'docs/adr/0022-scheduled-read-only-audits.md',
       '.claude',
     ],
   },
