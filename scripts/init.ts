@@ -93,6 +93,7 @@ const MODULES = {
       'packages/ci-fix-guard',
       'docs/adr/0017-ci-fix-checked-by-test-results.md',
       'docs/adr/0022-scheduled-read-only-audits.md',
+      'docs/adr/0023-feature-proposals-from-feedback-issues.md',
       '.claude',
     ],
   },

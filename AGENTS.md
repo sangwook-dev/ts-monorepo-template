@@ -45,6 +45,7 @@
 - [0020](docs/adr/0020-declarations-without-implementation.md) 오버로드 시그니처·앰비언트 값 선언(`declare`)·`.d.ts`도 lint로 막는다
 - [0021](docs/adr/0021-shared-guardrails-package.md) 공통 lint 규칙은 npm 패키지 lint-guardrails 하나로 배포하고, 템플릿으로 만든 저장소도 복사본 대신 그 패키지에 의존한다
 - [0022](docs/adr/0022-scheduled-read-only-audits.md) 하네스와 기술부채는 읽기 전용 에이전트가 정기적으로 점검해 이슈 하나에 쌓고, 고칠 것은 사람이 고른다
+- [0023](docs/adr/0023-feature-proposals-from-feedback-issues.md) 기능 제안은 `feedback` 라벨 이슈만 근거로 읽기 전용 에이전트가 내고, 화면 시안은 사람이 고른 제안만 만든다
 
 <!-- adr-index:end -->
 
