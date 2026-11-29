@@ -137,7 +137,8 @@ UI 프레임워크와 스타일은 넣지 않았다 — 프로젝트마다 다�
     저장소 설정 "Allow GitHub Actions to create and approve pull requests"가 켜져 있어야 한다.
   - 스킬(`.claude/skills/`, 외부 스킬은 각 폴더의 `SOURCE.md`에 출처)
   - 점검 에이전트(`.claude/agents/`, ADR 0022): `harness-steward`는 지침·lint·훅·`.claude/`가 코드와 어긋났는지,
-    `debt-finder`는 기술부채와 갚을 순서를 찾는다. 둘 다 읽기 전용이고 근거가 붙은 후보만 낸다 — 정기 실행하면 결과는 이슈 하나에 쌓인다
+    `debt-finder`는 기술부채와 갚을 순서를 찾는다. 둘 다 읽기 전용이고 근거가 붙은 후보만 낸다 — Claude Code 클라우드 예약 작업으로 돌리면(순서는 `.claude/scheduled-audit.md`)
+    결과는 에이전트마다 이슈 하나에 쌓인다
 
 <!-- module:claude:end -->
 <!-- module:deps:start -->
