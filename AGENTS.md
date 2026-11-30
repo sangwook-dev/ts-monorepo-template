@@ -46,6 +46,7 @@
 - [0021](docs/adr/0021-shared-guardrails-package.md) 공통 lint 규칙은 npm 패키지 lint-guardrails 하나로 배포하고, 템플릿으로 만든 저장소도 복사본 대신 그 패키지에 의존한다
 - [0022](docs/adr/0022-scheduled-read-only-audits.md) 하네스와 기술부채는 읽기 전용 에이전트가 정기적으로 점검해 이슈 하나에 쌓고, 고칠 것은 사람이 고른다
 - [0023](docs/adr/0023-feature-proposals-from-feedback-issues.md) 기능 제안은 `feedback` 라벨 이슈만 근거로 읽기 전용 에이전트가 내고, 화면 시안은 사람이 고른 제안만 만든다
+- [0024](docs/adr/0024-deps-audit-bumps-only-for-live-advisories.md) 의존성 점검 봇은 지금 걸린 취약점을 풀 때만 버전을 올리고, override를 지우려고 버전을 당겨 오지 않는다
 
 <!-- adr-index:end -->
 
