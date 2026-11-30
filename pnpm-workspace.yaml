@@ -53,6 +53,7 @@ minimumReleaseAgeExclude:
 # 전이 의존성 보안 패치. 의존하는 쪽(eslint, @eslint/config-array, @typescript-eslint/typescript-estree)이
 # minimatch를 ^10으로 묶어 범위 안에서는 패치(>=11.0.1, GHSA-g3hv-75wg-m249)를 받을 수 없다.
 # 지울 조건: lockfile의 위 패키지들이 minimatch ^11 이상을 허용하는 판으로 올라가 이 override를 빼도 해석이 바뀌지 않으면.
-# (typescript-estree는 8.73.0부터 ^11.0.1을 허용한다 — 2026-11-30 `pnpm view`로 확인. lockfile은 Renovate가 올린다.)
+# (typescript-estree는 8.73.0부터 ^11.0.1을 허용한다 — 2026-11-30 `pnpm view`로 확인. lockfile은 Renovate가 올린다.
+#  https://www.npmjs.com/package/@typescript-eslint/typescript-estree/v/8.73.0?activeTab=dependencies)
 overrides:
   minimatch@10: ^11.0.1
