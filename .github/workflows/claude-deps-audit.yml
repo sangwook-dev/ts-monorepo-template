@@ -55,7 +55,7 @@ jobs:
 
       - name: Run Claude deps audit
         id: claude
-        uses: anthropics/claude-code-action@61a9c274fa7110a66dfafc1bbbced03833eb25fe # v1.0.269
+        uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # 앱 토큰은 잡 permissions와 무관하게 write로 발급되므로 이 잡의 읽기 전용 토큰을 쓴다
