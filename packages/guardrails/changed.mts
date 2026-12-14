@@ -45,6 +45,10 @@ const RESOLVE_SUFFIXES = [
   '/index.mts',
   '/index.js',
 ];
+const TSCONFIG = /(?:^|\/)tsconfig[^/]*\.json$/;
+const EXTENDS = /"extends"\s*:\s*(\[[^\]]*\]|"[^"]*")/;
+const PING_TIMEOUT_MS = 5_000;
+const LINT_TIMEOUT_MS = 10 * 60 * 1000;
 const IDLE_MS = 30 * 60 * 1000;
 const START_WAIT_MS = 60_000;
 
@@ -125,7 +129,49 @@ export function configInputs(
       }
     }
   }
+  // tsconfig의 extends를 따라간다 — 프리셋(`base.json` 같은)의 컴파일러 옵션도 타입 정보 규칙의 결과를 바꾼다
+  const tsconfigs = files.filter(file => TSCONFIG.test(file));
+  for (
+    let file = tsconfigs.shift();
+    file !== undefined;
+    file = tsconfigs.shift()
+  ) {
+    for (const specifier of extendsOf(read(file))) {
+      const target = specifier.startsWith('.')
+        ? path.posix.join(path.posix.dirname(file), specifier)
+        : packageFileOf(specifier, packageDirs);
+      const found = [target, `${target}.json`].find(candidate =>
+        tracked.has(candidate),
+      );
+      if (found !== undefined && !inputs.has(found)) {
+        inputs.add(found);
+        tsconfigs.push(found);
+      }
+    }
+  }
   return [...inputs].sort();
+}
+
+/** tsconfig(주석이 든 JSON)의 extends 값 — 문자열 하나든 배열이든 */
+function extendsOf(text: string): string[] {
+  const match = EXTENDS.exec(text);
+  if (match === null) return [];
+  return [...(match[1] ?? '').matchAll(/"([^"]+)"/g)].map(
+    found => found[1] ?? '',
+  );
+}
+
+/** `@scope/name/file.json`·`name/file.json`을 워크스페이스 패키지 안의 경로로 */
+function packageFileOf(
+  specifier: string,
+  packageDirs: ReadonlyMap<string, string>,
+): string {
+  const name = packageNameOf(specifier);
+  const dir = packageDirs.get(name);
+  const rest = specifier.slice(name.length).replace(/^\//, '');
+  return dir === undefined
+    ? specifier
+    : path.posix.join(dir, rest === '' ? 'tsconfig.json' : rest);
 }
 
 export function socketPathFor(root: string): string {
@@ -258,16 +304,28 @@ function stateOf(root: string): string {
     .digest('hex');
 }
 
+/** 서버에 묻는다. 답이 없으면(멈춘 서버) 기다리지 않고 undefined — lint는 길게, ping·stop은 짧게 기다린다 */
 function ask(socketPath: string, request: Request): Promise<Reply | undefined> {
+  const timeoutMs = request.type === 'lint' ? LINT_TIMEOUT_MS : PING_TIMEOUT_MS;
   return new Promise(resolve => {
     const socket = createConnection(socketPath);
     let buffer = '';
+    const timer = setTimeout(() => {
+      socket.destroy();
+      resolve(undefined);
+    }, timeoutMs);
     socket.on('connect', () => socket.write(`${JSON.stringify(request)}\n`));
     socket.on('data', chunk => {
       buffer += chunk.toString();
     });
-    socket.on('end', () => resolve(replyOf(buffer)));
-    socket.on('error', () => resolve(undefined));
+    socket.on('end', () => {
+      clearTimeout(timer);
+      resolve(replyOf(buffer));
+    });
+    socket.on('error', () => {
+      clearTimeout(timer);
+      resolve(undefined);
+    });
   });
 }
 

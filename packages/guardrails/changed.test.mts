@@ -72,10 +72,15 @@ describe('configInputs', () => {
     'packages/rules/index.test.mts': '',
     'packages/app/package.json': '{ "name": "app" }',
     'packages/app/src/main.ts': "import { base } from 'shared-rules';\n",
+    'packages/presets/package.json': '{ "name": "@app/presets" }',
+    'packages/presets/base.json': '{ "compilerOptions": {} }',
+    'packages/presets/lib.json': '{\n  // 주석\n  "extends": "./base.json"\n}',
+    'packages/presets/unused.json': '{}',
+    'packages/app/tsconfig.json': '{ "extends": ["@app/presets/lib.json"] }',
   };
   const inputs = configInputs(Object.keys(tree), file => tree[file] ?? '');
 
-  it('eslint.config에서 import를 따라가 닿는 파일, 워크스페이스 패키지의 소스, tsconfig·package.json·lockfile·eslint/는 설정 입력이다', () => {
+  it('eslint.config에서 import를 따라가 닿는 파일, 워크스페이스 패키지의 소스, tsconfig와 그 extends가 닿는 프리셋, package.json·lockfile·eslint/는 설정 입력이다', () => {
     expect(inputs).toEqual(
       expect.arrayContaining([
         'eslint.config.mts',
@@ -88,6 +93,8 @@ describe('configInputs', () => {
         'package.json',
         'pnpm-lock.yaml',
         'packages/app/package.json',
+        'packages/presets/lib.json',
+        'packages/presets/base.json',
       ]),
     );
   });
@@ -96,6 +103,7 @@ describe('configInputs', () => {
     expect(inputs).not.toContain('tools/unrelated.ts');
     expect(inputs).not.toContain('packages/rules/index.test.mts');
     expect(inputs).not.toContain('packages/app/src/main.ts');
+    expect(inputs).not.toContain('packages/presets/unused.json');
   });
 });
 
