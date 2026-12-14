@@ -91,17 +91,21 @@ function writtenName(node: SourceNode, computed: boolean): string | undefined {
   return undefined;
 }
 
+/** zod 이름 공간을 가리키는 내보낸 이름 — `import { z }`, 그리고 이름 공간 안의 `ns.z`·`ns.default` */
+const ZOD_NAMESPACES = ['z', 'default'];
+
 /**
- * zod에서 가져온 이름에 `UNCHECKED_SCHEMAS`의 이름을 직접 적은 꼴을 막는다 — 가져오기(`import { custom }`), 멤버(`z.custom`·
- * `z['custom']`·`ns.z.custom`), 풀어 꺼내기(`const { custom } = z`). 셀렉터 하나가 아니라 스코프를 보는 것은 이름(`z`)이 아니라
- * 가져온 경로로 가리려는 것이다 — 이름으로 가리면 가져올 때 이름만 바꿔(`import { z as y }`) 빠져나간다.
+ * zod 이름 공간 바로 아래에 `UNCHECKED_SCHEMAS`의 이름을 직접 적은 꼴을 막는다 — 가져오기(`import { custom }`), 멤버(`z.custom`·
+ * `z['custom']`·`ns.z.custom`), 풀어 꺼내기(`const { custom } = z`). 이름 공간 아래의 다른 묶음(`z.coerce.string<T>()` — 타입
+ * 인자가 입력 타입이다)은 보지 않는다. 셀렉터 하나가 아니라 스코프를 보는 것은 이름(`z`)이 아니라 가져온 경로로 가리려는 것이다 —
+ * 이름으로 가리면 가져올 때 이름만 바꿔(`import { z as y }`) 빠져나간다.
  */
 const uncheckedSchema: Rule.RuleModule = {
   meta: { type: 'problem', schema: [] },
   create(context) {
     const { sourceCode } = context;
 
-    /** `at`이 zod의 `name`을 가리킨다 — 어떻게 쓰든 막는 이름이면 알린다 */
+    /** `at`이 zod가 내보낸 `name`을 가리킨다 — 어떻게 쓰든 막는 이름이면 알린다 */
     function checkName(name: string | undefined, at: SourceNode): void {
       const banned =
         name === undefined ? undefined : UNCHECKED_SCHEMAS.get(name);
@@ -110,18 +114,18 @@ const uncheckedSchema: Rule.RuleModule = {
       }
     }
 
-    /** `at`이 zod의 `name`을 가리키고 그 부모가 `parent`다 — 타입 인자를 적어 부를 때만 막는 이름이면 그 호출을 알린다 */
+    /** `at`이 zod가 내보낸 `name`을 가리키고 그 부모가 `parent`다 — 타입 인자를 적어 부를 때만 막는 이름이면 그 호출을 알린다 */
     function checkCall(
       name: string | undefined,
       at: SourceNode,
-      parent: SourceNode,
+      parent: SourceNode | undefined,
     ): void {
       const banned =
         name === undefined ? undefined : UNCHECKED_SCHEMAS.get(name);
       // 타입 인자(`typeArguments`)는 typescript-eslint가 더하는 속성이라 ESLint의 노드 타입에 없다
       if (
         banned?.typeArguments === true &&
-        parent.type === 'CallExpression' &&
+        parent?.type === 'CallExpression' &&
         parent.callee === at &&
         'typeArguments' in parent &&
         parent.typeArguments != null
@@ -130,17 +134,18 @@ const uncheckedSchema: Rule.RuleModule = {
       }
     }
 
-    /** zod의 `name`(이름 공간이면 undefined)을 가리키는 참조를, 부르지 않고 이어진 멤버 사슬의 끝까지 따라가며 본다 */
-    function follow(reference: SourceNode, name: string | undefined): void {
+    /** zod 이름 공간을 가리키는 참조에서 꺼내는 이름을 본다. 이름 공간 안의 이름 공간(`ns.z`·`ns.default`)은 한 단 더 따라간다 */
+    function followNamespace(reference: SourceNode): void {
+      const ancestors = sourceCode.getAncestors(reference).reverse();
       let at = reference;
-      let written = name;
-      for (const parent of sourceCode.getAncestors(reference).reverse()) {
-        checkCall(written, at, parent);
+      for (const [index, parent] of ancestors.entries()) {
         if (parent.type === 'MemberExpression' && parent.object === at) {
-          written = writtenName(parent.property, parent.computed);
+          const name = writtenName(parent.property, parent.computed);
           at = parent;
-          checkName(written, at);
-          continue;
+          if (name !== undefined && ZOD_NAMESPACES.includes(name)) continue;
+          checkName(name, at);
+          checkCall(name, at, ancestors[index + 1]);
+          return;
         }
         const pattern =
           parent.type === 'VariableDeclarator' && parent.init === at
@@ -168,15 +173,27 @@ const uncheckedSchema: Rule.RuleModule = {
           return;
         }
         for (const specifier of node.specifiers) {
+          // 이름 공간·기본 가져오기는 그 자체가 이름 공간이다
           const name =
             specifier.type === 'ImportSpecifier'
               ? writtenName(specifier.imported, false)
               : undefined;
+          const isNamespace =
+            name === undefined || ZOD_NAMESPACES.includes(name);
           checkName(name, specifier);
           for (const variable of sourceCode.getDeclaredVariables(specifier)) {
             for (const { identifier } of variable.references) {
               // JSX 이름(`<z.Tag />`)은 스키마를 부르는 자리가 아니다
-              if (identifier.type === 'Identifier') follow(identifier, name);
+              if (identifier.type !== 'Identifier') continue;
+              if (isNamespace) {
+                followNamespace(identifier);
+              } else {
+                checkCall(
+                  name,
+                  identifier,
+                  sourceCode.getAncestors(identifier).at(-1),
+                );
+              }
             }
           }
         }
