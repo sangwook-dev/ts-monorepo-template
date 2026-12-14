@@ -15,6 +15,8 @@
   `@ts-expect-error`·인라인 eslint 주석)과 검사 없이 타입을 주장하는 스키마(`z.custom`·`z.any`·`z.string<T>()`)는 lint가 막는다
   (ADR 0007·0016·0018·0020·0025) — lint가 못 막는 길(규칙 끄기·강등, 전역 인터페이스 보강으로 타입 속이기)도 같은 우회다. 예외가
   꼭 필요하면 설정 파일에 좁은 범위와 이유를 적고 PR에서 드러낸다.
+- **고치는 동안은 `pnpm lint:changed`, 끝내기 전에는 전체 lint.** 바뀐 파일만 띄워 둔 ESLint로 본다 — 바뀐 타입이 다른
+  파일에 만든 위반은 전체 lint만 본다(ADR 0027).
 - **출처 없는 외부 사실 금지.** 버전 지원·한도 같은 외부 사실에는 출처 URL과 확인 날짜를 붙인다.
 
 ## 설계 결정
@@ -50,6 +52,7 @@
 - [0024](docs/adr/0024-deps-audit-bumps-only-for-live-advisories.md) 의존성 점검 봇은 지금 걸린 취약점을 풀 때만 버전을 올리고, override를 지우려고 버전을 당겨 오지 않는다
 - [0025](docs/adr/0025-unchecked-zod-schemas.md) 검사 없이 출력 타입을 주장하는 zod 스키마(`z.custom`·`z.any`·`z.string<T>()`)도 lint로 막는다
 - [0026](docs/adr/0026-type-flags-guarded-by-compile-probes.md) return 뒤의 코드를 tsc 오류로 보고, tsconfig 프리셋의 엄격 플래그는 템플릿의 가드 테스트가 컴파일 탐침으로 지킨다
+- [0027](docs/adr/0027-changed-files-lint-for-edit-loop.md) 고치는 동안은 띄워 둔 ESLint로 바뀐 파일만 보고, 관문은 전체 lint로 둔다
 
 <!-- adr-index:end -->
 

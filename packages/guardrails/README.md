@@ -7,6 +7,7 @@
   검사 없이 타입을 주장하는 zod 스키마(`z.custom`·`z.any`·`z.string<T>()`) 금지, 타입 정보를 쓰는 규칙, 상대 경로 import 금지
 - `layers(packageDir, list)` — 폴더 단위 레이어 경계(기본 금지, 허용만 나열)
 - `domainLayers(packageDir, modules)`·`noTopLevelEffects` — 명사 모듈 도메인과 부작용 없는 코드
+- 명령 `lint-guardrails-changed` — 고치는 동안 바뀐 파일만, 띄워 둔 ESLint로 lint한다(아래 "바뀐 파일만 lint하기")
 
 ## 쓰기
 
@@ -55,3 +56,16 @@ export default defineConfig([
   { rules: STRICTER_THAN_SHARED },
 ]);
 ```
+
+## 바뀐 파일만 lint하기
+
+```json
+{ "scripts": { "lint:changed": "lint-guardrails-changed" } }
+```
+
+`pnpm lint:changed`는 git이 보는 바뀐 파일(고친 것·새 것·옮긴 뒤의 이름)만 lint한다. ESLint를 저장소마다 하나 띄워 두고 다음
+호출부터 그것을 써서, 타입 정보 규칙이 있어도 파일 몇 개는 1초 안에 끝난다. 30분 동안 쓰지 않으면 꺼지고, 서버가 뜬 뒤
+`eslint.config.*`·`tsconfig*.json`·`package.json`·`pnpm-lock.yaml`·`eslint/` 폴더가 바뀌면 다시 띄운다. `--restart`로 새로 띄우고
+`--stop`으로 끈다.
+
+편집 루프용이다. 바뀐 타입이 다른 파일에 만든 위반은 보지 못하므로 관문(pre-push·CI)은 전체 lint로 둔다(ADR 0027).
