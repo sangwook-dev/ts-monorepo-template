@@ -623,6 +623,10 @@ describe('검사 없이 타입을 주장하는 스키마', () => {
       `import * as ns from 'zod';\n${USER}export const User = ns.default.custom<User>();\n`,
     ],
     [
+      '이름으로 가져온 default',
+      `import { default as y } from 'zod';\n${USER}export const User = y.custom<User>();\n`,
+    ],
+    [
       '이름으로 가져온 custom',
       `import { custom } from 'zod';\n${USER}export const User = custom<User>();\n`,
     ],
@@ -685,6 +689,8 @@ describe('검사 없이 타입을 주장하는 스키마', () => {
           'export const Deep = ns.z.coerce.string<string>();',
           'const { coerce: picked } = z;',
           'export const Picked = picked.string<string>();',
+          // 부른 뒤의 `.default`는 메서드다 — 이름 공간을 가리키는 이름(`ns.default`)으로 따라가지 않는다
+          "export const Named = z.string().default('x');",
           '',
         ].join('\n'),
       ),
