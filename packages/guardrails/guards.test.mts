@@ -619,6 +619,14 @@ describe('검사 없이 타입을 주장하는 스키마', () => {
       `import zod from 'zod';\n${USER}export const User = zod.custom<User>();\n`,
     ],
     [
+      '이름 공간 안의 default(ns.default.custom)',
+      `import * as ns from 'zod';\n${USER}export const User = ns.default.custom<User>();\n`,
+    ],
+    [
+      '이름으로 가져온 default',
+      `import { default as y } from 'zod';\n${USER}export const User = y.custom<User>();\n`,
+    ],
+    [
       '이름으로 가져온 custom',
       `import { custom } from 'zod';\n${USER}export const User = custom<User>();\n`,
     ],
@@ -661,6 +669,28 @@ describe('검사 없이 타입을 주장하는 스키마', () => {
           'export const same = (schema: z.ZodType<string>) => schema;',
           'const local = { any: 1, custom: <T>(value: T) => value };',
           'export const kept = local.custom<number>(local.any);',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  // 막는 이름은 zod 이름 공간 바로 아래의 것이다 — z.coerce.string<T>()의 타입 인자는 출력이 아니라 입력 타입이다
+  it('양성 대조 — coerce의 타입 인자(입력 타입)는 통과한다', async () => {
+    expect(
+      await ruleIds(
+        DOMAIN,
+        [
+          "import { coerce, z } from 'zod';",
+          "import * as ns from 'zod';",
+          'export const Text = z.coerce.string<string>();',
+          'export const Count = coerce.number<string>();',
+          'export const Label = coerce.string<string>();',
+          'export const Deep = ns.z.coerce.string<string>();',
+          'const { coerce: picked } = z;',
+          'export const Picked = picked.string<string>();',
+          // 부른 뒤의 `.default`는 메서드다 — 이름 공간을 가리키는 이름(`ns.default`)으로 따라가지 않는다
+          "export const Named = z.string().default('x');",
           '',
         ].join('\n'),
       ),

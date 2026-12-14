@@ -19,16 +19,21 @@ status: accepted
   `.regex()`, 클래스 인스턴스는 `z.instanceof`. 모양을 모르는 값은 `z.unknown()`으로 받아 쓰는 곳에서 좁힌다.
 - 이름(`z`)이 아니라 가져온 경로로 가린다. zod(`zod`와 그 하위 경로 — `zod/mini`·`zod/v4`·`zod/v3` …)에서 가져온 이름에 막는
   이름을 직접 적은 꼴을 본다: 가져오기(`import { custom }`·`import { custom as c }`), 멤버(`z.custom`·`z['custom']`·
-  `ns.z.custom`), 풀어 꺼내기(`const { custom } = z`). 가져올 때 이름을 바꾸거나(`import { z as y }`) 이름 공간·기본
-  가져오기로 받아도 같다.
+  `ns.z.custom`·`ns.default.custom`), 풀어 꺼내기(`const { custom } = z`). 가져올 때 이름을 바꾸거나(`import { z as y }`) 이름
+  공간·기본 가져오기로 받아도 같다.
+- 보는 것은 zod 이름 공간 바로 아래의 이름이다. 이름 공간 아래의 다른 묶음은 따라가지 않는다 — `z.coerce.string<T>()`는
+  통과한다.
 - 셀렉터 하나(`bannedSyntax`)가 아니라 스코프를 보는 규칙이다. 규칙 이름이 따로인 이유(ADR 0018)와 예외를 여는 방법(ADR 0007)은
   다른 `local/…` 규칙과 같다.
 - 가드 테스트(`guards.test.mts`)가 꼴마다 막히는지, 테스트 파일에서도 막히는지, 통과해야 하는 것(모양을 적은 스키마,
-  `z.unknown()`, 타입 인자 없는 `z.string()`, 같은 이름의 스키마 필드와 다른 객체의 멤버, zod에서 가져오지 않은 `z`)이
-  통과하는지 본다.
+  `z.unknown()`, 타입 인자 없는 `z.string()`, coerce의 타입 인자, 같은 이름의 스키마 필드와 다른 객체의 멤버, zod에서 가져오지
+  않은 `z`)이 통과하는지 본다.
 - 못 보는 것 — 리뷰가 본다:
   - zod 이름 공간을 다른 이름에 담거나 넘긴 뒤 쓰는 것(`const y = z; y.custom<T>()`), 이름을 계산해서 꺼내는 것(`z[key]`)
+  - 풀어 꺼낸 `string`을 타입 인자와 함께 부르는 것(`const { string } = z; string<T>()`) — 풀어 꺼낼 때는 어떻게 쓰든 막는
+    이름(`custom`·`any`)만 본다
   - 다른 모듈을 거쳐 온 zod — `export { z } from 'zod'`를 둔 자기 모듈, zod를 다시 내보내는 다른 패키지
+  - 실행 중에 가져온 zod(`await import('zod')`) — `import` 선언만 본다
   - zod 내부 API로 같은 스키마를 만드는 것(`z.core._custom`·`new z.ZodCustom(…)`)
   - zod가 판을 올리며 같은 기준에 맞는 함수를 새로 내보내는 것 — 목록은 zod 4.6.7에서 뽑았고 저절로 늘지 않는다
 
