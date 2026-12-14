@@ -56,6 +56,8 @@ AI 에이전트가 작업해도 구조가 무너지지 않는 TypeScript 모노�
   정의하는 `local/no-type-predicate`·`local/no-definite-assignment-assertion`·`local/no-declare-field`
 - 구현 없이 타입을 주장하는 선언도 막힌다 — 오버로드 시그니처, 앰비언트 값 선언(`declare const`·`declare function`, `declare global`
   안의 값), 선언 파일(`.d.ts`·`.d.mts` 등). `local/no-overload-signature`·`local/no-ambient-value`·`local/no-declaration-file`
+- 스키마가 검사 없이 타입을 주장하지도 못한다 — `z.custom`, `z.any`, 타입 인자를 적은 `z.string<T>()`. zod에서 가져온 이름이면
+  이름을 바꿔 가져와도 막힌다. `local/no-unchecked-schema`
 - 바깥 입력(`JSON.parse`·`res.json()`)의 `any`를 타입 있는 자리로 흘리기, 기다리지 않은 promise, `'[object Object]'`로 찍히는
   문자열 — typescript-eslint의 타입 정보 규칙(`recommendedTypeChecked`), 모든 TS 파일(파일째 막히는 선언 파일은 뺀다)
 - lint 설정이 실제로 막는지 — 공유 패키지 `lint-guardrails`의 가드 테스트가 위반을 넣어 확인한다(양성 대조 포함)
@@ -65,6 +67,13 @@ AI 에이전트가 작업해도 구조가 무너지지 않는 TypeScript 모노�
 - 문서·주석에 백틱으로 적은 저장소 경로(`apps/`·`packages/`·`docs/` 등)가 실제로 있다 — 파일을 옮기면 가리키는 글이 낡지 않게, 테스트
 - 문서·주석이 가리킨 결정("ADR 번호")이 있고 대체되지 않았다 — 결정을 대체하면 가리키는 글이 낡지 않게, 테스트
 - 커밋 전 포매팅, 푸시 전 전체 검사 — lefthook
+
+<!-- module:template:start -->
+
+- tsconfig 프리셋의 엄격 플래그를 끄면(한 패키지의 tsconfig에서 덮어도) 가드 테스트의 컴파일 탐침이 실패한다 — 이 템플릿에서만.
+  만든 저장소에는 가드 테스트가 남지 않는다(ADR 0026)
+
+<!-- module:template:end -->
 
 <!-- module:api:start -->
 

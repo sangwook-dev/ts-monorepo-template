@@ -3,8 +3,8 @@
 규칙을 문서가 아니라 lint로 강제하는 공통 ESLint 설정이다. 결정과 이유는
 [ts-monorepo-template의 ADR](https://github.com/sangwook-dev/ts-monorepo-template/tree/main/docs/adr)에 있다.
 
-- `base` — 타입 오류를 덮는 문법(단언·타입 서술·확정 대입·오버로드·앰비언트 선언·`@ts-expect-error`·인라인 eslint 주석) 금지,
-  타입 정보를 쓰는 규칙, 상대 경로 import 금지
+- `base` — 타입 오류를 덮는 문법(단언·타입 서술·확정 대입·오버로드·앰비언트 선언·`@ts-expect-error`·인라인 eslint 주석)과
+  검사 없이 타입을 주장하는 zod 스키마(`z.custom`·`z.any`·`z.string<T>()`) 금지, 타입 정보를 쓰는 규칙, 상대 경로 import 금지
 - `layers(packageDir, list)` — 폴더 단위 레이어 경계(기본 금지, 허용만 나열)
 - `domainLayers(packageDir, modules)`·`noTopLevelEffects` — 명사 모듈 도메인과 부작용 없는 코드
 

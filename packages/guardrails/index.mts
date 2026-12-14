@@ -33,8 +33,160 @@ const AMBIENT_BLOCK = 'TSModuleDeclaration[declare=true]';
 const VALUE_DECLARATION =
   ':matches(VariableDeclaration, TSDeclareFunction, ClassDeclaration, TSEnumDeclaration)';
 
+/** zod를 내보내는 모듈 — `zod`와 그 하위 경로(`zod/mini`·`zod/v4`·`zod/v3` …) */
+const ZOD_MODULE = /^zod(\/|$)/;
+
 /**
- * 컴파일러가 확인하지 않는 타입 주장(ADR 0018·0020) — 단언(`as`·`!`, ADR 0016)을 막은 뒤 같은 일을 하는 다른 문법이다.
+ * 검사 없이 출력 타입을 주장하는 zod 스키마(ADR 0025) — zod가 내보내는 이름과 알릴 말. 고른 기준은 하나다: 출력 타입이 any이거나,
+ * 인자에 묶이지 않은 타입 매개변수다. `typeArguments`가 참이면 타입 인자를 적어 부를 때만 막는다(`z.string()`은 된다).
+ * 객체가 아니라 Map이다 — 객체는 `constructor` 같은 프로토타입의 이름도 있는 이름으로 답한다
+ */
+const UNCHECKED_SCHEMAS = new Map<
+  string,
+  { typeArguments: boolean; message: string }
+>([
+  [
+    'custom',
+    {
+      typeArguments: false,
+      message:
+        '`z.custom`은 출력 타입을 확인 없이 주장한다 — 검사 함수를 안 주면 무엇이든 통과하고, 줘도 그 함수가 그 타입을 확인하는지 컴파일러가 보지 않는다(타입 서술과 같다). 모양은 스키마로 적고(`z.object`·`z.enum`·`z.templateLiteral`·`z.instanceof`), 모르는 값은 `z.unknown()`으로 받아 쓰는 곳에서 좁힌다(ADR 0025).',
+    },
+  ],
+  [
+    'any',
+    {
+      typeArguments: false,
+      message:
+        '`z.any()`의 출력은 any라 어떤 타입 자리에도 들어간다(`const s: z.ZodType<User> = z.any()`가 컴파일된다) — 모르는 값은 `z.unknown()`으로 받아 쓰는 곳에서 좁힌다(ADR 0025).',
+    },
+  ],
+  [
+    'string',
+    {
+      typeArguments: true,
+      message:
+        '`z.string<T>()`는 문자열이기만 하면 통과시키면서 출력 타입을 T라고 주장한다 — 타입 인자를 적지 않고, 값의 목록은 `z.enum`·`z.literal`로, 꼴은 `z.templateLiteral`·`.regex()`로 적는다(ADR 0025).',
+    },
+  ],
+]);
+
+/** 규칙이 보는 노드. 스코프가 주는 참조(식별자)에는 `parent` 타입이 없어, 조상은 `getAncestors`로 얻는다 */
+type SourceNode = ReturnType<
+  Rule.RuleContext['sourceCode']['getAncestors']
+>[number];
+
+/**
+ * 글자로 적힌 이름 — `x.name`·`x['name']`·`` x[`name`] ``·`{ name }`·`import { name }`. 계산해서 꺼내는 이름(`x[key]`)은 알 수
+ * 없다
+ */
+function writtenName(node: SourceNode, computed: boolean): string | undefined {
+  if (node.type === 'Identifier') return computed ? undefined : node.name;
+  if (node.type === 'Literal' && typeof node.value === 'string') {
+    return node.value;
+  }
+  if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
+    return node.quasis[0]?.value.cooked ?? undefined;
+  }
+  return undefined;
+}
+
+/**
+ * zod에서 가져온 이름에 `UNCHECKED_SCHEMAS`의 이름을 직접 적은 꼴을 막는다 — 가져오기(`import { custom }`), 멤버(`z.custom`·
+ * `z['custom']`·`ns.z.custom`), 풀어 꺼내기(`const { custom } = z`). 셀렉터 하나가 아니라 스코프를 보는 것은 이름(`z`)이 아니라
+ * 가져온 경로로 가리려는 것이다 — 이름으로 가리면 가져올 때 이름만 바꿔(`import { z as y }`) 빠져나간다.
+ */
+const uncheckedSchema: Rule.RuleModule = {
+  meta: { type: 'problem', schema: [] },
+  create(context) {
+    const { sourceCode } = context;
+
+    /** `at`이 zod의 `name`을 가리킨다 — 어떻게 쓰든 막는 이름이면 알린다 */
+    function checkName(name: string | undefined, at: SourceNode): void {
+      const banned =
+        name === undefined ? undefined : UNCHECKED_SCHEMAS.get(name);
+      if (banned !== undefined && !banned.typeArguments) {
+        context.report({ node: at, message: banned.message });
+      }
+    }
+
+    /** `at`이 zod의 `name`을 가리키고 그 부모가 `parent`다 — 타입 인자를 적어 부를 때만 막는 이름이면 그 호출을 알린다 */
+    function checkCall(
+      name: string | undefined,
+      at: SourceNode,
+      parent: SourceNode,
+    ): void {
+      const banned =
+        name === undefined ? undefined : UNCHECKED_SCHEMAS.get(name);
+      // 타입 인자(`typeArguments`)는 typescript-eslint가 더하는 속성이라 ESLint의 노드 타입에 없다
+      if (
+        banned?.typeArguments === true &&
+        parent.type === 'CallExpression' &&
+        parent.callee === at &&
+        'typeArguments' in parent &&
+        parent.typeArguments != null
+      ) {
+        context.report({ node: parent, message: banned.message });
+      }
+    }
+
+    /** zod의 `name`(이름 공간이면 undefined)을 가리키는 참조를, 부르지 않고 이어진 멤버 사슬의 끝까지 따라가며 본다 */
+    function follow(reference: SourceNode, name: string | undefined): void {
+      let at = reference;
+      let written = name;
+      for (const parent of sourceCode.getAncestors(reference).reverse()) {
+        checkCall(written, at, parent);
+        if (parent.type === 'MemberExpression' && parent.object === at) {
+          written = writtenName(parent.property, parent.computed);
+          at = parent;
+          checkName(written, at);
+          continue;
+        }
+        const pattern =
+          parent.type === 'VariableDeclarator' && parent.init === at
+            ? parent.id
+            : parent.type === 'AssignmentExpression' && parent.right === at
+              ? parent.left
+              : undefined;
+        if (pattern?.type === 'ObjectPattern') {
+          for (const property of pattern.properties) {
+            if (property.type === 'Property') {
+              checkName(writtenName(property.key, property.computed), property);
+            }
+          }
+        }
+        return;
+      }
+    }
+
+    return {
+      ImportDeclaration(node) {
+        if (
+          typeof node.source.value !== 'string' ||
+          !ZOD_MODULE.test(node.source.value)
+        ) {
+          return;
+        }
+        for (const specifier of node.specifiers) {
+          const name =
+            specifier.type === 'ImportSpecifier'
+              ? writtenName(specifier.imported, false)
+              : undefined;
+          checkName(name, specifier);
+          for (const variable of sourceCode.getDeclaredVariables(specifier)) {
+            for (const { identifier } of variable.references) {
+              // JSX 이름(`<z.Tag />`)은 스키마를 부르는 자리가 아니다
+              if (identifier.type === 'Identifier') follow(identifier, name);
+            }
+          }
+        }
+      },
+    };
+  },
+};
+
+/**
+ * 컴파일러가 확인하지 않는 타입 주장(ADR 0018·0020·0025) — 단언(`as`·`!`, ADR 0016)을 막은 뒤 같은 일을 하는 다른 문법이다.
  * `base`가 여기 있는 규칙을 전부 켠다.
  */
 const typeClaims = {
@@ -68,6 +220,8 @@ const typeClaims = {
       `${VALUE_DECLARATION}[declare=true], ${AMBIENT_BLOCK} ${VALUE_DECLARATION}, ${AMBIENT_BLOCK}:not([body])`,
       "앰비언트 값 선언(`declare const`·`declare function`…, `declare global`·`declare module` 안의 값)은 구현 없이 그 값이 있고 그 타입이라고 주장한다. 본문 없는 `declare module 'x';`는 그 모듈을 통째로 any로 만든다 — 값은 모듈에서 import하고, 바깥에서 오는 값(전역·환경 변수·타입 없는 패키지)은 unknown으로 받아 스키마로 파싱한다. 타입만인 선언(interface·type)은 된다(ADR 0020).",
     ),
+    // 문법이 아니라 라이브러리(zod)의 길이다 — 바깥 입력을 스키마로 파싱하라고 해 둔 자리에서, 스키마가 검사 없이 타입을 주장한다
+    'no-unchecked-schema': uncheckedSchema,
   },
 };
 
@@ -189,7 +343,7 @@ export const base = defineConfig([
         'error',
         { 'ts-expect-error': true },
       ],
-      // 컴파일러가 확인하지 않는 타입 주장(ADR 0018·0020) — typeClaims에 둔 규칙은 빠짐없이 켠다
+      // 컴파일러가 확인하지 않는 타입 주장(ADR 0018·0020·0025) — typeClaims에 둔 규칙은 빠짐없이 켠다
       ...Object.fromEntries(
         Object.keys(typeClaims.rules).map(
           name => [`${LOCAL_PLUGIN}/${name}`, 'error'] as const,

@@ -18,6 +18,9 @@
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
+    // return·throw 뒤의 코드를 오류로 본다 — typescript-eslint가 TS 파일에서 no-unreachable을 끄고 이 검사에 맡기는데, 값을 적지
+    // 않으면 에디터의 경고일 뿐 오류가 아니다
+    "allowUnreachableCode": false,
 
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
