@@ -11,9 +11,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { layers, moduleFolderProblems, repoRootFrom } from 'lint-guardrails';
 import { ESLint } from 'eslint';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import ts from 'typescript';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-// lint 설정이 실제로 막는지 확인한다. 규칙을 지우거나 풀면(예외를 넓히면) 여기서 실패한다 —
+// lint 설정과 tsconfig 프리셋이 실제로 막는지 확인한다. 규칙을 지우거나 풀면(예외를 넓히면), 플래그를 끄면 여기서 실패한다 —
 // "설정에 적혀 있다"가 아니라 "위반을 넣으면 오류가 난다"를 증명한다.
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 
@@ -90,6 +91,18 @@ async function errorMessages(
     }));
 }
 
+/** 루트(`.`)와 패키지(apps/*·packages/*) 폴더. 저장소를 읽어 만들므로 새 패키지도 저절로 든다 */
+function workspaceDirs(): string[] {
+  const packages = ['apps', 'packages'].flatMap(group =>
+    existsSync(path.join(ROOT, group))
+      ? readdirSync(path.join(ROOT, group), { withFileTypes: true })
+          .filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
+          .map(entry => `${group}/${entry.name}`)
+      : [],
+  );
+  return ['.', ...packages.sort()];
+}
+
 const FILE_KINDS = {
   source: '소스',
   test: '테스트',
@@ -98,19 +111,12 @@ const FILE_KINDS = {
 type FileKind = keyof typeof FILE_KINDS;
 
 /**
- * 루트와 패키지(apps/*·packages/*)마다 lint가 보는 TS 파일을 종류별로 하나씩 — [어디, 종류, 파일]. 패키지 목록은 저장소를 읽어
- * 만들므로 새 패키지도 저절로 든다. 표본은 각 폴더 바로 아래와 src·scripts 아래에서만 고른다 — 다른 폴더(예: e2e)에만 규칙을 끈
+ * 루트와 패키지(`workspaceDirs`)마다 lint가 보는 TS 파일을 종류별로 하나씩 — [어디, 종류, 파일]. 표본은 각 폴더 바로 아래와
+ * src·scripts 아래에서만 고른다 — 다른 폴더(예: e2e)에만 규칙을 끈
  * 예외는 여기서 잡히지 않는다. 테스트 이름은 파일이 아니라 어디·종류로 짓는다 — 고른 파일의 이름이 바뀌어도 같은 테스트로 남는다
  * (CI 자동 수정 검사는 이름이 바뀐 테스트를 사라진 것으로 본다).
  */
 function oneFilePerKind(): [string, string, string][] {
-  const packages = ['apps', 'packages'].flatMap(group =>
-    existsSync(path.join(ROOT, group))
-      ? readdirSync(path.join(ROOT, group), { withFileTypes: true })
-          .filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
-          .map(entry => `${group}/${entry.name}`)
-      : [],
-  );
   const isTs = (name: string) => /\.[cm]?tsx?$/.test(name);
   const kindOf = (file: string): FileKind =>
     path.basename(file) === 'eslint.config.mts'
@@ -118,7 +124,7 @@ function oneFilePerKind(): [string, string, string][] {
       : /\.test\.[cm]?tsx?$/.test(file)
         ? 'test'
         : 'source';
-  return ['.', ...packages.sort()].flatMap(dir => {
+  return workspaceDirs().flatMap(dir => {
     const top = readdirSync(path.join(ROOT, dir), { withFileTypes: true })
       .filter(entry => entry.isFile() && isTs(entry.name))
       .map(entry => path.join(dir, entry.name));
@@ -313,7 +319,8 @@ describe('타입 오류를 덮는 문법', () => {
   });
 });
 
-// 공통 규칙(base)이라 어느 패키지에서나 같다 — 컴파일러가 확인하지 않는 타입 주장도 막힌다(ADR 0018·0020).
+// 공통 규칙(base)이라 어느 패키지에서나 같다 — 컴파일러가 확인하지 않는 타입 주장도 막힌다(ADR 0018·0020. 스키마 쪽은 아래
+// 묶음과 ADR 0025).
 // 매개변수는 `_x`로 쓴다 — 오늘 다른 규칙을 모두 통과하는 우회 꼴을 그대로 넣는다(`x`로 쓰면 no-unused-vars도 함께 걸린다)
 describe('컴파일러가 확인하지 않는 타입 주장', () => {
   const PREDICATE = 'local/no-type-predicate';
@@ -549,6 +556,131 @@ describe('컴파일러가 확인하지 않는 타입 주장', () => {
   });
 });
 
+// 공통 규칙(base)이라 어느 패키지에서나 같다 — 바깥 입력을 파싱하는 스키마가 검사 없이 타입을 주장하는 길도 막힌다(ADR 0025).
+// 탐침은 오늘 다른 규칙과 tsc를 모두 통과하는 꼴이다(템플릿 리터럴·대입으로 꺼내는 꼴만 다른 규칙도 함께 걸린다)
+describe('검사 없이 타입을 주장하는 스키마', () => {
+  const UNCHECKED = 'local/no-unchecked-schema';
+  const USER = 'interface User {\n  id: string;\n}\n';
+  const CUSTOM = `import { z } from 'zod';\n${USER}export const User = z.custom<User>();\n`;
+
+  it.each([
+    ['z.custom<T>()', CUSTOM],
+    // 검사 함수가 그 타입을 확인하는지는 컴파일러가 보지 않는다
+    [
+      '검사 함수를 준 z.custom<T>(fn)',
+      `import { z } from 'zod';\n${USER}export const User = z.custom<User>(() => true);\n`,
+    ],
+    // 타입 인자 없이도 주석(`z.ZodType<User, User>`)에서 타입을 받는다
+    [
+      '타입 인자 없는 z.custom()',
+      "import { z } from 'zod';\nexport const Loose = z.custom();\n",
+    ],
+    // 출력이 any라 주석만 붙이면 어떤 타입의 스키마로도 컴파일된다
+    [
+      'z.any()',
+      `import { z } from 'zod';\n${USER}export const User: z.ZodType<User> = z.any();\n`,
+    ],
+    // 문자열이기만 하면 통과하는데 출력 타입은 적은 대로다
+    [
+      'z.string<T>()',
+      "import { z } from 'zod';\nexport const Status = z.string<'todo' | 'done'>();\n",
+    ],
+    [
+      "대괄호로 꺼낸 z['custom']",
+      `import { z } from 'zod';\n${USER}export const User = z['custom']<User>();\n`,
+    ],
+    [
+      '템플릿 리터럴로 꺼낸 z[`custom`]',
+      `import { z } from 'zod';\n${USER}export const User = z[\`custom\`]<User>();\n`,
+    ],
+    [
+      '풀어 꺼낸 { custom }',
+      `import { z } from 'zod';\n${USER}const { custom } = z;\nexport const User = custom<User>();\n`,
+    ],
+    [
+      '대입으로 풀어 꺼낸 { custom }',
+      `import { z } from 'zod';\n${USER}export function user() {\n  let make;\n  ({ custom: make } = z);\n  return make<User>();\n}\n`,
+    ],
+    // 이름(`z`)이 아니라 가져온 경로로 가린다 — 가져올 때 이름을 바꿔도, 이름 공간·기본 가져오기로 받아도 같다
+    [
+      '이름을 바꿔 가져온 z',
+      `import { z as y } from 'zod';\n${USER}export const User = y.custom<User>();\n`,
+    ],
+    [
+      '이름 공간으로 가져온 zod',
+      `import * as ns from 'zod';\n${USER}export const User = ns.custom<User>();\n`,
+    ],
+    [
+      '이름 공간 안의 z(ns.z.custom)',
+      `import * as ns from 'zod';\n${USER}export const User = ns.z.custom<User>();\n`,
+    ],
+    [
+      '기본 가져오기',
+      `import zod from 'zod';\n${USER}export const User = zod.custom<User>();\n`,
+    ],
+    [
+      '이름으로 가져온 custom',
+      `import { custom } from 'zod';\n${USER}export const User = custom<User>();\n`,
+    ],
+    [
+      '이름을 바꿔 가져온 custom',
+      `import { custom as schema } from 'zod';\n${USER}export const User = schema<User>();\n`,
+    ],
+    [
+      '이름으로 가져온 string<T>()',
+      "import { string } from 'zod';\nexport const Status = string<'todo' | 'done'>();\n",
+    ],
+    [
+      '하위 경로(zod/mini)',
+      `import * as z from 'zod/mini';\n${USER}export const User = z.custom<User>();\n`,
+    ],
+  ])('%s — 막힌다', async (_, code) => {
+    expect(await ruleIds(DOMAIN, code)).toContain(UNCHECKED);
+  });
+
+  it('테스트 파일에서도 막힌다', async () => {
+    expect(
+      await ruleIds('packages/domain/src/task/task.test.ts', CUSTOM),
+    ).toContain(UNCHECKED);
+  });
+
+  // 막는 이름이 zod의 이름이 아닌 자리(객체의 키, 스키마의 필드, 다른 객체의 멤버)와 타입 자리는 보지 않는다
+  it('양성 대조 — 모양을 적은 스키마, z.unknown(), 타입 인자 없는 z.string(), 같은 이름의 필드·멤버는 통과한다', async () => {
+    expect(
+      await ruleIds(
+        DOMAIN,
+        [
+          "import { z } from 'zod';",
+          'export const Loose = z.unknown();',
+          "export const Status = z.enum(['todo', 'done']);",
+          'export const Title = z.string().min(1);',
+          "export const Width = z.templateLiteral([z.number(), 'px']);",
+          'export const Form = z.object({ custom: z.string(), any: z.boolean() });',
+          'export const field = Form.shape.custom;',
+          'export type Form = z.infer<typeof Form>;',
+          'export const same = (schema: z.ZodType<string>) => schema;',
+          'const local = { any: 1, custom: <T>(value: T) => value };',
+          'export const kept = local.custom<number>(local.any);',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('양성 대조 — zod에서 가져오지 않은 z는 보지 않는다', async () => {
+    expect(
+      await ruleIds(
+        DOMAIN,
+        [
+          'const z = { any: () => 1, custom: <T>(value: T) => value };',
+          'export const kept = z.custom<number>(z.any());',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+});
+
 // 타입 정보를 쓰는 규칙(ADR 0019) — base에 있어 어느 패키지의 어느 TS 파일에서나 같다
 describe('타입 정보를 쓰는 규칙', () => {
   const MEMBER_OF_ANY = '@typescript-eslint/no-unsafe-member-access';
@@ -641,6 +773,160 @@ describe('타입 정보를 쓰는 규칙', () => {
   // 패키지가 규칙을 끄거나(files 블록) 타입 정보 없이 파싱하면 그 패키지의 파일에서 실패한다
   it.each(oneFilePerKind())('%s의 %s에서도 막힌다', async (_, __, file) => {
     expect(await ruleIds(file, READ_NAME), file).toContain(MEMBER_OF_ANY);
+  });
+});
+
+// tsconfig 프리셋(packages/tsconfig/base.json)의 엄격 플래그 — 하나씩 꺼도 지금 코드의 tsc·lint는 조용하다(strict만 다른 플래그와
+// 맞물려 시끄럽다). 플래그 목록을 여기 다시 적지 않고, 플래그가 막는 코드를 프로젝트마다 실제 옵션으로 컴파일해 본다 — 프리셋에서
+// 끄면 모든 프로젝트에서, 한 패키지의 tsconfig에서 덮으면 그 프로젝트에서 실패한다. noFallthroughCasesInSwitch는 꺼도 lint의
+// no-fallthrough가 같은 코드를 막아 탐침을 두지 않는다
+describe('타입 검사의 엄격 플래그', () => {
+  /** 탐침 — [무엇을, 파일, 내용, 나와야 하는 tsc 오류 코드] */
+  const PROBES = [
+    [
+      'null을 숫자 자리에 넣는다(strict의 strictNullChecks)',
+      'nullable.ts',
+      'export const count: number = null;\n',
+      2322,
+    ],
+    [
+      '매개변수에 타입이 없다(strict의 noImplicitAny)',
+      'implicitAny.ts',
+      'export function same(value) {\n  return value;\n}\n',
+      7006,
+    ],
+    [
+      '없을 수 있는 배열 칸을 확인 없이 쓴다(noUncheckedIndexedAccess)',
+      'indexed.ts',
+      'export const size = (list: string[]) => list[0].length;\n',
+      2532,
+    ],
+    [
+      '선택 속성에 undefined를 넣는다(exactOptionalPropertyTypes)',
+      'exactOptional.ts',
+      'export const row: { memo?: string } = { memo: undefined };\n',
+      2375,
+    ],
+    [
+      'override 없이 부모의 메서드를 덮는다(noImplicitOverride)',
+      'override.ts',
+      'class Base {\n  run(): number {\n    return 1;\n  }\n}\nexport class Child extends Base {\n  run(): number {\n    return 2;\n  }\n}\n',
+      4114,
+    ],
+    [
+      '없는 파일을 부수효과로 불러온다(noUncheckedSideEffectImports)',
+      'sideEffectImport.ts',
+      "import './missing.ts';\nexport const loaded = true;\n",
+      2882,
+    ],
+    // 둘 중 하나만 켜져 있어도 막힌다 — 둘 다 꺼야 통과한다
+    [
+      '타입을 type 없이 다시 내보낸다(verbatimModuleSyntax·isolatedModules)',
+      'reexport.ts',
+      "export { Shape } from './shape.ts';\n",
+      1205,
+    ],
+    // force가 아니면 import·export 없는 파일은 스크립트라, 그 안의 선언이 전역이 되어 다른 파일에서 보인다
+    [
+      'import·export 없는 파일의 선언을 다른 파일에서 쓴다(moduleDetection: force)',
+      'usesGlobal.ts',
+      'export const leaked: ProbeGlobal = { id: 1 };\n',
+      2304,
+    ],
+    [
+      'return 뒤에 코드를 둔다(allowUnreachableCode: false)',
+      'unreachable.ts',
+      'export function total(n: number): number {\n  return n;\n  n.toFixed();\n}\n',
+      7027,
+    ],
+  ] as const;
+  const CLEAN = 'clean.ts';
+  /** 탐침이 불러오거나 기대는 파일과 양성 대조 */
+  const SUPPORT = [
+    ['shape.ts', 'export interface Shape {\n  r: number;\n}\n'],
+    ['global.ts', 'interface ProbeGlobal {\n  id: number;\n}\n'],
+    [CLEAN, 'export function total(n: number): number {\n  return n + 1;\n}\n'],
+  ] as const;
+
+  /** check-types가 읽는 프로젝트 — 루트와 패키지의 tsconfig.json */
+  const PROJECTS = workspaceDirs()
+    .map(dir => path.join(dir, 'tsconfig.json'))
+    .filter(config => existsSync(path.join(ROOT, config)));
+
+  /** 그 프로젝트의 옵션으로 탐침을 컴파일해 파일마다 나온 오류 코드를 모은다. 탐침은 디스크에 쓰지 않는다 */
+  function errorCodesByFile(config: string): Map<string, number[]> {
+    const parsed = ts.getParsedCommandLineOfConfigFile(
+      path.join(ROOT, config),
+      undefined,
+      {
+        ...ts.sys,
+        onUnRecoverableConfigFileDiagnostic: diagnostic => {
+          throw new Error(
+            ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
+          );
+        },
+      },
+    );
+    if (parsed === undefined) {
+      throw new Error(`tsconfig를 읽지 못했다: ${config}`);
+    }
+    const dir = path.join(ROOT, path.dirname(config), 'src', 'type-probes');
+    const sources = new Map<string, string>(
+      [
+        ...PROBES.map(([, file, code]) => [file, code] as const),
+        ...SUPPORT,
+      ].map(([file, code]) => [path.join(dir, file), code]),
+    );
+    const host = ts.createCompilerHost(parsed.options);
+    const fileExists = host.fileExists.bind(host);
+    const readFile = host.readFile.bind(host);
+    const getSourceFile = host.getSourceFile.bind(host);
+    const directoryExists = host.directoryExists?.bind(host);
+    // 탐침 폴더는 디스크에 없다 — 없다고 답하면 탐침끼리의 import(`./shape.ts`)를 찾기도 전에 포기한다
+    host.directoryExists = folder =>
+      folder === dir || (directoryExists?.(folder) ?? false);
+    host.fileExists = file => sources.has(file) || fileExists(file);
+    host.readFile = file => sources.get(file) ?? readFile(file);
+    host.getSourceFile = (file, languageVersion, onError, shouldCreate) => {
+      const text = sources.get(file);
+      return text === undefined
+        ? getSourceFile(file, languageVersion, onError, shouldCreate)
+        : ts.createSourceFile(file, text, languageVersion, true);
+    };
+    const program = ts.createProgram({
+      rootNames: [...sources.keys()],
+      options: parsed.options,
+      host,
+    });
+    const codes = new Map<string, number[]>();
+    for (const diagnostic of ts.getPreEmitDiagnostics(program)) {
+      if (diagnostic.file !== undefined) {
+        const file = path.relative(dir, diagnostic.file.fileName);
+        codes.set(file, [...(codes.get(file) ?? []), diagnostic.code]);
+      }
+    }
+    return codes;
+  }
+
+  it('양성 대조 — 루트와 패키지의 프로젝트를 찾는다', () => {
+    expect(PROJECTS).toContain('tsconfig.json');
+    expect(PROJECTS).toContain('packages/domain/tsconfig.json');
+  });
+
+  describe.each(PROJECTS)('%s', config => {
+    let codes = new Map<string, number[]>();
+    // 처음 읽는 프로젝트는 lib·@types를 불러오느라 느리다 — 훅의 기본 시간 제한(10초)에 기대지 않는다
+    beforeAll(() => {
+      codes = errorCodesByFile(config);
+    }, 60_000);
+
+    it.each(PROBES)('%s — 막힌다', (_, file, __, code) => {
+      expect(codes.get(file)).toContain(code);
+    });
+
+    it('양성 대조 — 깨끗한 코드는 오류 없이 컴파일된다', () => {
+      expect(codes.get(CLEAN) ?? []).toEqual([]);
+    });
   });
 });
 

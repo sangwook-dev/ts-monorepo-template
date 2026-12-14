@@ -12,8 +12,9 @@
 
 - **규칙은 실행 경로에 둔다.** 지켜야 할 규칙은 lint·타입·테스트·hook으로 막고, 막을 수 없는 것만 여기 적는다.
 - **우회하지 않는다.** lint·타입 오류는 덮지 않고 고친다. 덮는 문법(단언·타입 서술·확정 대입·오버로드·앰비언트 선언·
-  `@ts-expect-error`·인라인 eslint 주석)은 lint가 막는다(ADR 0007·0016·0018·0020) — lint가 못 막는 길(규칙 끄기·강등, 전역
-  인터페이스 보강으로 타입 속이기)도 같은 우회다. 예외가 꼭 필요하면 설정 파일에 좁은 범위와 이유를 적고 PR에서 드러낸다.
+  `@ts-expect-error`·인라인 eslint 주석)과 검사 없이 타입을 주장하는 스키마(`z.custom`·`z.any`)는 lint가 막는다
+  (ADR 0007·0016·0018·0020·0025) — lint가 못 막는 길(규칙 끄기·강등, 전역 인터페이스 보강으로 타입 속이기)도 같은 우회다. 예외가
+  꼭 필요하면 설정 파일에 좁은 범위와 이유를 적고 PR에서 드러낸다.
 - **출처 없는 외부 사실 금지.** 버전 지원·한도 같은 외부 사실에는 출처 URL과 확인 날짜를 붙인다.
 
 ## 설계 결정
@@ -47,6 +48,8 @@
 - [0022](docs/adr/0022-scheduled-read-only-audits.md) 하네스와 기술부채는 읽기 전용 에이전트가 정기적으로 점검해 이슈 하나에 쌓고, 고칠 것은 사람이 고른다
 - [0023](docs/adr/0023-feature-proposals-from-feedback-issues.md) 기능 제안은 `feedback` 라벨 이슈만 근거로 읽기 전용 에이전트가 내고, 화면 시안은 사람이 고른 제안만 만든다
 - [0024](docs/adr/0024-deps-audit-bumps-only-for-live-advisories.md) 의존성 점검 봇은 지금 걸린 취약점을 풀 때만 버전을 올리고, override를 지우려고 버전을 당겨 오지 않는다
+- [0025](docs/adr/0025-unchecked-zod-schemas.md) 검사 없이 출력 타입을 주장하는 zod 스키마(`z.custom`·`z.any`·`z.string<T>()`)도 lint로 막는다
+- [0026](docs/adr/0026-type-flags-guarded-by-compile-probes.md) return 뒤의 코드를 tsc 오류로 보고, tsconfig 프리셋의 엄격 플래그는 템플릿의 가드 테스트가 컴파일 탐침으로 지킨다
 
 <!-- adr-index:end -->
 
