@@ -30,6 +30,8 @@ status: accepted
   않은 `z`)이 통과하는지 본다.
 - 못 보는 것 — 리뷰가 본다:
   - zod 이름 공간을 다른 이름에 담거나 넘긴 뒤 쓰는 것(`const y = z; y.custom<T>()`), 이름을 계산해서 꺼내는 것(`z[key]`)
+  - 풀어 꺼낸 `string`을 타입 인자와 함께 부르는 것(`const { string } = z; string<T>()`) — 풀어 꺼낼 때는 어떻게 쓰든 막는
+    이름(`custom`·`any`)만 본다
   - 다른 모듈을 거쳐 온 zod — `export { z } from 'zod'`를 둔 자기 모듈, zod를 다시 내보내는 다른 패키지
   - 실행 중에 가져온 zod(`await import('zod')`) — `import` 선언만 본다
   - zod 내부 API로 같은 스키마를 만드는 것(`z.core._custom`·`new z.ZodCustom(…)`)

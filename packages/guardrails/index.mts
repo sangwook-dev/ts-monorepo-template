@@ -134,7 +134,7 @@ const uncheckedSchema: Rule.RuleModule = {
       }
     }
 
-    /** zod 이름 공간을 가리키는 참조에서 꺼내는 이름을 본다. 이름 공간 안의 이름 공간(`ns.z`·`ns.default`)은 한 단 더 따라간다 */
+    /** zod 이름 공간을 가리키는 참조에서 꺼내는 이름을 본다. 이름 공간을 가리키는 이름(`ns.z`·`ns.default`)이 이어지는 동안은 따라간다 */
     function followNamespace(reference: SourceNode): void {
       const ancestors = sourceCode.getAncestors(reference).reverse();
       let at = reference;

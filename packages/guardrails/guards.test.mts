@@ -678,9 +678,13 @@ describe('검사 없이 타입을 주장하는 스키마', () => {
         DOMAIN,
         [
           "import { coerce, z } from 'zod';",
+          "import * as ns from 'zod';",
           'export const Text = z.coerce.string<string>();',
           'export const Count = coerce.number<string>();',
           'export const Label = coerce.string<string>();',
+          'export const Deep = ns.z.coerce.string<string>();',
+          'const { coerce: picked } = z;',
+          'export const Picked = picked.string<string>();',
           '',
         ].join('\n'),
       ),
