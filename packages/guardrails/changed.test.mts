@@ -3,15 +3,24 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { changedFilesFrom, isConfigInput } from 'lint-guardrails/changed';
+import { changedFilesFrom, configInputs } from 'lint-guardrails/changed';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 90_000 });
 
 const CHANGED = path.join(import.meta.dirname, 'changed.mts');
 
@@ -42,26 +51,47 @@ describe('changedFilesFrom', () => {
   });
 });
 
-describe('isConfigInput', () => {
-  it.each([
-    'eslint.config.mts',
-    'packages/a/eslint.config.js',
-    'tsconfig.json',
-    'packages/a/tsconfig.build.json',
-    'package.json',
-    'pnpm-lock.yaml',
-    'eslint/codeRules.ts',
-  ])('%s는 설정 입력이다', file => {
-    expect(isConfigInput(file)).toBe(true);
+describe('configInputs', () => {
+  const tree: Record<string, string> = {
+    'package.json': '{ "name": "root" }',
+    'pnpm-lock.yaml': '',
+    'tsconfig.json': '{}',
+    'eslint.config.mts':
+      "import { base } from 'shared-rules';\nimport { local } from './tools/lint.mts';\n",
+    'tools/lint.mts': "export { deep } from './deep';\n",
+    'tools/deep.ts': 'export const deep = 1;\n',
+    'tools/unrelated.ts': 'export const x = 1;\n',
+    'eslint/rules.ts': 'export const r = 1;\n',
+    'packages/rules/package.json': '{ "name": "shared-rules" }',
+    'packages/rules/index.mts': 'export const base = [];\n',
+    'packages/rules/helper.mts': 'export const h = 1;\n',
+    'packages/rules/index.test.mts': '',
+    'packages/app/package.json': '{ "name": "app" }',
+    'packages/app/src/main.ts': "import { base } from 'shared-rules';\n",
+  };
+  const inputs = configInputs(Object.keys(tree), file => tree[file] ?? '');
+
+  it('eslint.config에서 import를 따라가 닿는 파일, 워크스페이스 패키지의 소스, tsconfig·package.json·lockfile·eslint/는 설정 입력이다', () => {
+    expect(inputs).toEqual(
+      expect.arrayContaining([
+        'eslint.config.mts',
+        'tools/lint.mts',
+        'tools/deep.ts',
+        'packages/rules/index.mts',
+        'packages/rules/helper.mts',
+        'eslint/rules.ts',
+        'tsconfig.json',
+        'package.json',
+        'pnpm-lock.yaml',
+        'packages/app/package.json',
+      ]),
+    );
   });
 
-  it.each([
-    'src/index.ts',
-    'src/eslint.ts',
-    'docs/tsconfig.md',
-    'mypackage.json.ts',
-  ])('%s는 설정 입력이 아니다', file => {
-    expect(isConfigInput(file)).toBe(false);
+  it('설정이 닿지 않는 소스와 테스트는 설정 입력이 아니다', () => {
+    expect(inputs).not.toContain('tools/unrelated.ts');
+    expect(inputs).not.toContain('packages/rules/index.test.mts');
+    expect(inputs).not.toContain('packages/app/src/main.ts');
   });
 });
 
@@ -76,19 +106,59 @@ describe('lint-guardrails-changed', () => {
     return { status: result.status, output: result.stdout + result.stderr };
   }
 
-  function setRule(level: 'error' | 'off') {
-    writeFileSync(
-      path.join(repo, 'eslint.config.mjs'),
-      `export default [{ ignores: ['gen/**'] }, { rules: { 'no-var': '${level}' } }];\n`,
+  function write(file: string, text: string) {
+    mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+    writeFileSync(path.join(repo, file), text);
+  }
+
+  function config(noVar: 'error' | 'warn' | 'off') {
+    write(
+      'eslint.config.mjs',
+      [
+        "import tseslint from 'typescript-eslint';",
+        'export default [',
+        "  { ignores: ['gen/**'] },",
+        `  { rules: { 'no-var': '${noVar}' } },`,
+        '  ...tseslint.configs.recommendedTypeChecked.map(c => ({ ...c, files: ["**/*.ts"] })),',
+        '  {',
+        "    files: ['**/*.ts'],",
+        '    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },',
+        '  },',
+        '];',
+        '',
+      ].join('\n'),
     );
   }
 
+  function touchLater(file: string) {
+    const later = new Date(Date.now() + 5_000);
+    utimesSync(path.join(repo, file), later, later);
+  }
+
+  const B_TYPED =
+    'export function value(): { n: number } {\n  return { n: 1 };\n}\n';
+  const B_ANY =
+    'export function value(): ReturnType<typeof JSON.parse> {\n  return { n: 2 };\n}\n';
+  const A =
+    "import { value } from './b.ts';\n\nexport const n: number = value().n;\n";
+
   beforeAll(() => {
     repo = mkdtempSync(path.join(tmpdir(), 'lint-changed-'));
+    symlinkSync(
+      path.join(import.meta.dirname, 'node_modules'),
+      path.join(repo, 'node_modules'),
+    );
     execFileSync('git', ['init', '-q'], { cwd: repo });
-    writeFileSync(path.join(repo, 'package.json'), '{ "type": "module" }\n');
-    setRule('error');
-    writeFileSync(path.join(repo, 'clean.js'), 'export const a = 1;\n');
+    write('.gitignore', 'node_modules\n');
+    write('package.json', '{ "type": "module" }\n');
+    write(
+      'tsconfig.json',
+      '{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "noEmit": true, "allowImportingTsExtensions": true }, "include": ["src"] }\n',
+    );
+    config('error');
+    write('src/b.ts', B_TYPED);
+    write('src/a.ts', A);
+    write('clean.js', 'export const a = 1;\n');
     execFileSync('git', ['add', '-A'], { cwd: repo });
     execFileSync(
       'git',
@@ -105,42 +175,71 @@ describe('lint-guardrails-changed', () => {
     );
   });
 
+  afterEach(() => {
+    execFileSync('git', ['checkout', '-q', '.'], { cwd: repo });
+    execFileSync('git', ['clean', '-fdq', '-e', 'node_modules'], { cwd: repo });
+  });
+
   afterAll(() => {
     run('--stop');
     rmSync(repo, { recursive: true, force: true });
   });
 
+  it('바뀐 것이 없으면 서버를 띄우지 않고 통과한다', () => {
+    expect(run()).toEqual({ status: 0, output: '바뀐 파일이 없다\n' });
+  });
+
   it('바뀐 파일의 위반을 잡고, 고치면 통과한다', () => {
-    expect(run()).toMatchObject({ status: 0 });
-    writeFileSync(path.join(repo, 'bad.js'), 'var b = 1;\nexport { b };\n');
+    write('bad.js', 'var b = 1;\nexport { b };\n');
     const found = run();
     expect(found.status).toBe(1);
     expect(found.output).toContain('no-var');
-    writeFileSync(path.join(repo, 'bad.js'), 'const b = 1;\nexport { b };\n');
+    write('bad.js', 'const b = 1;\nexport { b };\n');
     expect(run()).toMatchObject({ status: 0 });
-  });
-
-  it('설정이 무시하는 파일은 바뀌어도 문제로 세지 않는다', () => {
-    mkdirSync(path.join(repo, 'gen'), { recursive: true });
-    writeFileSync(
-      path.join(repo, 'gen', 'out.js'),
-      'var g = 1;\nexport { g };\n',
-    );
-    expect(run()).toMatchObject({ status: 0 });
-    rmSync(path.join(repo, 'gen'), { recursive: true });
   });
 
   it('바뀌지 않은 파일은 보지 않는다', () => {
-    writeFileSync(path.join(repo, 'clean.js'), 'export const a = 1;\n');
+    write('bad.js', 'const b = 1;\nexport { b };\n');
+    write('clean.js', 'export const a = 1;\n');
     expect(run().output).toContain('바뀐 파일 1개');
   });
 
+  it('설정이 무시하는 파일은 바뀌어도 문제로 세지 않는다', () => {
+    write('gen/out.js', 'var g = 1;\nexport { g };\n');
+    expect(run('--max-warnings', '0')).toMatchObject({ status: 0 });
+  });
+
+  it('경고는 --max-warnings를 넘을 때만 실패다', () => {
+    config('warn');
+    touchLater('eslint.config.mjs');
+    write('bad.js', 'var b = 1;\nexport { b };\n');
+    expect(run()).toMatchObject({ status: 0 });
+    expect(run('--max-warnings', '0')).toMatchObject({ status: 1 });
+  });
+
   it('서버가 뜬 뒤 설정이 바뀌면 서버를 다시 띄워 새 설정으로 본다', () => {
-    writeFileSync(path.join(repo, 'bad.js'), 'var b = 1;\nexport { b };\n');
+    write('bad.js', 'var b = 1;\nexport { b };\n');
     expect(run()).toMatchObject({ status: 1 });
-    setRule('off');
-    const later = new Date(Date.now() + 2_000);
-    utimesSync(path.join(repo, 'eslint.config.mjs'), later, later);
+    config('off');
+    touchLater('eslint.config.mjs');
+    expect(run()).toMatchObject({ status: 0 });
+  });
+
+  it('다른 바뀐 파일의 지금 타입으로 본다 — 한 단계 전 타입이 아니다', () => {
+    write('src/b.ts', B_TYPED.replace('n: 1', 'n: 2'));
+    write('src/a.ts', `${A}\n`);
+    expect(run()).toMatchObject({ status: 0 });
+    write('src/b.ts', B_ANY);
+    const now = run();
+    expect(now.status).toBe(1);
+    expect(now.output).toContain('no-unsafe-member-access');
+  });
+
+  it('되돌린 파일도 지금 내용으로 본다', () => {
+    write('src/b.ts', B_ANY);
+    write('src/a.ts', `${A}\n`);
+    expect(run()).toMatchObject({ status: 1 });
+    execFileSync('git', ['checkout', '-q', 'src/b.ts'], { cwd: repo });
     expect(run()).toMatchObject({ status: 0 });
   });
 });
