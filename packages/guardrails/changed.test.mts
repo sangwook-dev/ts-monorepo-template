@@ -9,7 +9,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { changedFilesFrom, configInputs } from 'lint-guardrails/changed';
+import {
+  changedFilesFrom,
+  configInputs,
+  optionsOf,
+} from 'lint-guardrails/changed';
 import {
   afterAll,
   afterEach,
@@ -92,6 +96,29 @@ describe('configInputs', () => {
     expect(inputs).not.toContain('tools/unrelated.ts');
     expect(inputs).not.toContain('packages/rules/index.test.mts');
     expect(inputs).not.toContain('packages/app/src/main.ts');
+  });
+});
+
+describe('optionsOf', () => {
+  it('--max-warnings는 띄어 쓴 형식과 = 형식을 받고, 음수는 제한 없음이다', () => {
+    expect(optionsOf(['--max-warnings', '0'])).toEqual({
+      maxWarnings: 0,
+      flags: [],
+    });
+    expect(optionsOf(['--max-warnings=3', '--restart'])).toEqual({
+      maxWarnings: 3,
+      flags: ['--restart'],
+    });
+    expect(optionsOf(['--max-warnings=-1'])).toEqual({
+      maxWarnings: Number.POSITIVE_INFINITY,
+      flags: [],
+    });
+  });
+
+  it('값이 없거나 정수가 아니거나 모르는 인자면 오류 문장이다', () => {
+    expect(optionsOf(['--max-warnings'])).toEqual(expect.any(String));
+    expect(optionsOf(['--max-warnings=x'])).toEqual(expect.any(String));
+    expect(optionsOf(['src/a.ts'])).toEqual(expect.any(String));
   });
 });
 
@@ -233,6 +260,25 @@ describe('lint-guardrails-changed', () => {
     const now = run();
     expect(now.status).toBe(1);
     expect(now.output).toContain('no-unsafe-member-access');
+  });
+
+  it('모르는 인자는 lint하지 않고 2로 끝난다', () => {
+    write('bad.js', 'var b = 1;\nexport { b };\n');
+    expect(run('src/a.ts')).toMatchObject({ status: 2 });
+  });
+
+  it('무시된 파일만 바뀐 실행을 거쳐도, 되돌린 파일을 지금 내용으로 본다', () => {
+    write('src/b.ts', B_ANY);
+    write('src/a.ts', `${A}\n`);
+    expect(run()).toMatchObject({ status: 1 });
+    execFileSync('git', ['checkout', '-q', 'src/b.ts', 'src/a.ts'], {
+      cwd: repo,
+    });
+    write('gen/out.js', 'export const g = 1;\n');
+    expect(run()).toMatchObject({ status: 0 });
+    execFileSync('git', ['clean', '-fdq', 'gen'], { cwd: repo });
+    write('src/a.ts', `${A}\n\n`);
+    expect(run()).toMatchObject({ status: 0 });
   });
 
   it('되돌린 파일도 지금 내용으로 본다', () => {

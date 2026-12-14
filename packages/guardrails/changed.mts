@@ -10,8 +10,16 @@
 // 서버는 저장소마다 하나이고 30분 동안 요청이 없으면 꺼진다. 설정 입력(configInputs)이나 HEAD가 서버가 뜬 때와 다르면 다시 띄운다.
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync, unlinkSync } from 'node:fs';
-import { createConnection, createServer } from 'node:net';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  unlinkSync,
+} from 'node:fs';
+import { createConnection, createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -127,10 +135,28 @@ export function socketPathFor(root: string): string {
     .digest('hex')
     .slice(0, 16);
   if (process.platform === 'win32') return `\\\\.\\pipe\\lint-guardrails-${id}`;
+  // 남이 같은 이름으로 먼저 만든 소켓에 붙지 않게, 나만 쓰는 폴더(0700)에 둔다
   return path.join(
     process.env['XDG_RUNTIME_DIR'] ?? tmpdir(),
-    `lint-guardrails-${id}.sock`,
+    `lint-guardrails-${String(user)}`,
+    `${id}.sock`,
   );
+}
+
+/** 소켓 폴더를 만들고, 내 것이 아니거나 남이 쓸 수 있으면 멈춘다 */
+function ensurePrivateDir(socketPath: string): void {
+  if (process.platform === 'win32') return;
+  const dir = path.dirname(socketPath);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const info = lstatSync(dir);
+  const user = process.getuid?.();
+  if (
+    !info.isDirectory() ||
+    (user !== undefined && info.uid !== user) ||
+    (info.mode & 0o077) !== 0
+  ) {
+    throw new Error(`소켓 폴더가 나만 쓰는 폴더가 아니다: ${dir}`);
+  }
 }
 
 type Request =
@@ -198,7 +224,16 @@ function git(root: string, args: string[]): string {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8' });
 }
 
-/** 서버가 그대로 써도 되는 상태 — HEAD와 설정 입력의 목록·수정 시각. 하나라도 다르면 서버를 다시 띄운다 */
+/** 커밋이 아직 없으면 빈 문자열 */
+function headOf(root: string): string {
+  try {
+    return git(root, ['rev-parse', '-q', '--verify', 'HEAD']).trim();
+  } catch {
+    return '';
+  }
+}
+
+/** 서버가 그대로 써도 되는 상태 — HEAD, 지운 파일, 설정 입력의 목록·수정 시각. 하나라도 다르면 서버를 다시 띄운다 */
 function stateOf(root: string): string {
   const files = git(root, [
     'ls-files',
@@ -212,12 +247,14 @@ function stateOf(root: string): string {
   const lines = configInputs(files, file =>
     readFileSync(path.join(root, file), 'utf8'),
   ).map(file => `${file}:${String(statSync(path.join(root, file)).mtimeMs)}`);
-  const head = execFileSync('git', ['rev-parse', '-q', '--verify', 'HEAD'], {
-    cwd: root,
-    encoding: 'utf8',
-  }).trim();
+  const head = headOf(root);
+  // 지운 파일은 다시 열 수 없어 project service에 지우기 전 내용으로 남는다 — 지운 파일이 달라지면 서버를 다시 띄운다
+  const deleted = git(root, ['ls-files', '-z', '--deleted'])
+    .split('\0')
+    .filter(file => LINTABLE.test(file))
+    .map(file => `deleted:${file}`);
   return createHash('sha256')
-    .update([head, ...lines].join('\n'))
+    .update([head, ...deleted, ...lines].join('\n'))
     .digest('hex');
 }
 
@@ -234,6 +271,31 @@ function ask(socketPath: string, request: Request): Promise<Reply | undefined> {
   });
 }
 
+/** 소켓을 연다. 이미 있으면 살아 있는 서버의 것인지 묻고, 죽은 소켓일 때만 지우고 한 번 더 연다 */
+async function listenOnce(
+  server: Server,
+  socketPath: string,
+): Promise<boolean> {
+  const tryListen = () =>
+    new Promise<NodeJS.ErrnoException | undefined>(resolve => {
+      server.once('error', resolve);
+      server.listen(socketPath, () => {
+        server.off('error', resolve);
+        resolve(undefined);
+      });
+    });
+  const first = await tryListen();
+  if (first === undefined) return true;
+  if (
+    first.code !== 'EADDRINUSE' ||
+    (await ask(socketPath, { type: 'ping' })) !== undefined
+  ) {
+    return false;
+  }
+  unlinkSync(socketPath);
+  return (await tryListen()) === undefined;
+}
+
 async function serve(
   root: string,
   socketPath: string,
@@ -241,27 +303,36 @@ async function serve(
 ): Promise<void> {
   // 오래 사는 프로세스다 — typescript-eslint가 한 번만 도는 실행으로 보면 바뀐 파일을 디스크의 옛 Program으로 읽는다
   process.env['TSESTREE_SINGLE_RUN'] = 'false';
-  if ((await ask(socketPath, { type: 'ping' })) !== undefined) return;
-  const eslint = new ESLint({ cwd: root });
-  const formatter = await eslint.loadFormatter('stylish');
   let lastUse = Date.now();
   let queue = Promise.resolve();
   let lintedBefore = new Set<string>();
+  // ESLint는 소켓을 연 뒤에 만든다 — 확인과 열기 사이가 짧아야 둘이 동시에 떠도 하나만 남는다
+  let ready:
+    Promise<{ eslint: ESLint; formatter: ESLint.LoadedFormatter }> | undefined;
+  function tools() {
+    ready ??= (async () => {
+      const eslint = new ESLint({ cwd: root });
+      return { eslint, formatter: await eslint.loadFormatter('stylish') };
+    })();
+    return ready;
+  }
 
   async function lint(files: string[]): Promise<Reply> {
+    const { eslint, formatter } = await tools();
     const kept: string[] = [];
     for (const file of files) {
       if (!(await eslint.isPathIgnored(file))) kept.push(file);
     }
+    // 아무것도 다시 열지 않으면 지난번에 연 파일 목록을 그대로 둔다 — 다음 실행에서 지금 내용으로 다시 연다
+    if (kept.length === 0) return { state, errors: 0, warnings: 0, text: '' };
     // project service는 한 번 연 파일을 그때 내용으로 들고 있다. 먼저 한 번 돌려 지금 바뀐 파일과 지난번에 본 파일(되돌린 것
     // 포함)을 모두 지금 내용으로 다시 연 뒤 결과는 두 번째에서 낸다 — 한 번만 돌리면 A가 B의 한 단계 전 타입을 본다
     const reopen = [...new Set([...kept, ...lintedBefore])].filter(file =>
       existsSync(file),
     );
-    lintedBefore = new Set(kept);
-    if (kept.length === 0) return { state, errors: 0, warnings: 0, text: '' };
     if (reopen.length > 1) await eslint.lintFiles(reopen);
     const results = await eslint.lintFiles(kept);
+    lintedBefore = new Set(kept);
     return {
       state,
       errors: results.reduce((sum, result) => sum + result.errorCount, 0),
@@ -270,8 +341,6 @@ async function serve(
     };
   }
 
-  if (process.platform !== 'win32' && existsSync(socketPath))
-    unlinkSync(socketPath);
   const server = createServer(socket => {
     let buffer = '';
     socket.on('error', () => undefined);
@@ -301,8 +370,8 @@ async function serve(
       });
     });
   });
+  if (!(await listenOnce(server, socketPath))) return;
   server.on('error', () => server.close());
-  server.listen(socketPath);
   setInterval(() => {
     if (Date.now() - lastUse > IDLE_MS) server.close();
   }, 60_000).unref();
@@ -344,10 +413,40 @@ async function stopServer(socketPath: string): Promise<void> {
   }
 }
 
-function maxWarningsOf(args: string[]): number {
-  const index = args.indexOf('--max-warnings');
-  const value = index === -1 ? Number.NaN : Number(args[index + 1]);
-  return Number.isNaN(value) ? Number.POSITIVE_INFINITY : value;
+const FLAGS = new Set(['--restart', '--stop']);
+
+/**
+ * 명령줄을 읽는다 — `--max-warnings <n>`·`--max-warnings=<n>`(ESLint처럼 음수는 제한 없음), `--restart`, `--stop`.
+ * 모르는 인자는 오류 문장을 돌려준다
+ */
+export function optionsOf(
+  args: readonly string[],
+): { maxWarnings: number; flags: string[] } | string {
+  let maxWarnings = Number.POSITIVE_INFINITY;
+  const flags: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? '';
+    if (FLAGS.has(arg)) {
+      flags.push(arg);
+      continue;
+    }
+    const prefix = '--max-warnings=';
+    if (arg !== '--max-warnings' && !arg.startsWith(prefix))
+      return `모르는 인자: ${arg}`;
+    let raw: string | undefined;
+    if (arg === '--max-warnings') {
+      index += 1;
+      raw = args[index];
+    } else {
+      raw = arg.slice(prefix.length);
+    }
+    const value = Number(raw);
+    if (raw === undefined || raw.trim() === '' || !Number.isInteger(value)) {
+      return `--max-warnings에는 정수를 준다: ${String(raw)}`;
+    }
+    maxWarnings = value < 0 ? Number.POSITIVE_INFINITY : value;
+  }
+  return { maxWarnings, flags };
 }
 
 async function main(args: string[]): Promise<number> {
@@ -359,9 +458,15 @@ async function main(args: string[]): Promise<number> {
     );
     return 0;
   }
+  const options = optionsOf(args);
+  if (typeof options === 'string') {
+    process.stderr.write(`${options}\n`);
+    return 2;
+  }
   const root = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
   const socketPath = socketPathFor(root);
-  if (args.includes('--stop')) {
+  ensurePrivateDir(socketPath);
+  if (options.flags.includes('--stop')) {
     await stopServer(socketPath);
     return 0;
   }
@@ -377,7 +482,7 @@ async function main(args: string[]): Promise<number> {
   if (
     running === undefined ||
     running.state !== state ||
-    args.includes('--restart')
+    options.flags.includes('--restart')
   ) {
     if (running !== undefined) await stopServer(socketPath);
     await startServer(root, socketPath, state);
@@ -391,9 +496,14 @@ async function main(args: string[]): Promise<number> {
   process.stdout.write(
     `바뀐 파일 ${String(files.length)}개를 lint했다 — 오류 ${String(reply.errors)}건, 경고 ${String(reply.warnings)}건\n`,
   );
-  return reply.errors > 0 || reply.warnings > maxWarningsOf(args) ? 1 : 0;
+  return reply.errors > 0 || reply.warnings > options.maxWarnings ? 1 : 0;
 }
 
-if (import.meta.main) {
+// 이 파일을 직접 실행했을 때만 돈다(테스트가 import할 때는 돌지 않는다). import.meta.main이 없는 Node에서도 같게 판정한다
+const invoked = process.argv[1];
+if (
+  invoked !== undefined &&
+  realpathSync(invoked) === realpathSync(fileURLToPath(import.meta.url))
+) {
   process.exitCode = await main(process.argv.slice(2));
 }
