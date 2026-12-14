@@ -12,7 +12,7 @@ status: accepted
   - ESLint를 저장소마다 하나 띄워 두고(유닉스 소켓, Windows는 named pipe) 다음 호출부터 그것을 쓴다. 30분 동안 요청이 없으면 꺼진다.
   - HEAD나 설정 입력이 서버가 뜬 때와 다르면(바뀌거나 지워지면) 다시 띄운다. 설정 입력은 `tsconfig*.json`·`package.json`·
     `pnpm-lock.yaml`·`eslint/` 폴더와, `eslint.config.*`에서 import를 따라가 닿는 저장소 안의 파일이다 — 워크스페이스 패키지에
-    닿으면 그 패키지의 테스트가 아닌 소스 전부(이 템플릿의 `packages/guardrails`가 그렇다). `--restart`로 새로 띄우고 `--stop`으로 끈다.
+    닿으면 그 패키지의 테스트가 아닌 소스 전부(이 템플릿의 모든 설정이 부르는 공통 lint 패키지가 그렇다). `--restart`로 새로 띄우고 `--stop`으로 끈다.
   - 바뀐 파일과 지난번에 본 파일을 한 번 돌려 지금 내용으로 다시 연 뒤, 결과는 두 번째에서 낸다. typescript-eslint의 project
     service는 한 번 연 파일을 그때 내용으로 들고 있어서, 한 번만 돌리면 A가 B의 한 단계 전 타입을 본다(2026-12-15 재현 — B를
     `any`로 바꾼 직후 A의 `no-unsafe-*`가 나오지 않고, 되돌린 뒤에 나왔다).
