@@ -23,7 +23,7 @@
   "devDependencies": {
     "lint-guardrails": "workspace:*",
     "@app/tsconfig": "workspace:*",
-    "@electric-sql/pglite": "^0.5.15",
+    "@electric-sql/pglite": "^0.6.0",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
