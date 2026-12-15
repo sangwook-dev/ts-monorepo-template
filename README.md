@@ -115,6 +115,7 @@ UI 프레임워크와 스타일은 넣지 않았다 — 프로젝트마다 다�
 필요한 도구: `.tool-versions`의 Node·pnpm(mise·asdf 등).
 
 - `pnpm turbo run lint check-types test` — 전체 검사(push 전 hook과 CI가 같은 것을 돈다)
+- `pnpm lint:changed` — 고치는 동안 바뀐 파일만, 띄워 둔 ESLint로 lint한다(관문은 위의 전체 검사, ADR 0027)
 - `pnpm docs:index` — ADR 색인을 AGENTS.md에 다시 쓴다
 - `pnpm format` — prettier
 
