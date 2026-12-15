@@ -36,6 +36,8 @@ describe('changedFilesFrom', () => {
       '?? src/new file.tsx',
       'R  src/moved.mts',
       'src/old.mts',
+      ' R src/worktree-moved.ts',
+      'src/worktree-before.ts',
       ' D src/gone.ts',
       'D  src/staged-gone.ts',
       'AD src/added-then-gone.ts',
@@ -47,6 +49,7 @@ describe('changedFilesFrom', () => {
       'src/a.ts',
       'src/new file.tsx',
       'src/moved.mts',
+      'src/worktree-moved.ts',
       'eslint.config.mjs',
     ]);
   });
@@ -63,6 +66,8 @@ describe('goneFilesFrom', () => {
       'D  src/b.ts',
       'R  src/new.ts',
       'src/old.ts',
+      ' R src/moved.ts',
+      'src/before.ts',
       ' M src/c.ts',
       'D  notes.md',
       '',
@@ -71,6 +76,7 @@ describe('goneFilesFrom', () => {
       'src/a.ts',
       'src/b.ts',
       'src/old.ts',
+      'src/before.ts',
     ]);
   });
 });

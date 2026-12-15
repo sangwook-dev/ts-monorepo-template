@@ -60,7 +60,7 @@ export function changedFilesFrom(statusZ: string): string[] {
     const entry = entries[index] ?? '';
     if (entry.length < 4) continue;
     const status = entry.slice(0, 2);
-    if (status.startsWith('R') || status.startsWith('C')) index += 1;
+    if (/[RC]/.test(status)) index += 1;
     if (status.includes('D')) continue;
     const file = entry.slice(3);
     if (LINTABLE.test(file)) files.push(file);
@@ -76,10 +76,10 @@ export function goneFilesFrom(statusZ: string): string[] {
     const entry = entries[index] ?? '';
     if (entry.length < 4) continue;
     const status = entry.slice(0, 2);
-    if (status.startsWith('R') || status.startsWith('C')) {
+    if (/[RC]/.test(status)) {
       index += 1;
       const before = entries[index] ?? '';
-      if (status.startsWith('R') && LINTABLE.test(before)) gone.push(before);
+      if (status.includes('R') && LINTABLE.test(before)) gone.push(before);
     }
     if (status.includes('D') && LINTABLE.test(entry.slice(3)))
       gone.push(entry.slice(3));
