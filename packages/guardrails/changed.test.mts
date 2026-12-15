@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -268,6 +268,25 @@ describe('lint-guardrails-changed', () => {
     const now = run();
     expect(now.status).toBe(1);
     expect(now.output).toContain('no-unsafe-member-access');
+  });
+
+  it('lint가 도는 동안 동시에 불러도 서버를 하나 더 띄우지 않는다', async () => {
+    write('src/b.ts', B_ANY);
+    write('src/a.ts', `${A}\n`);
+    expect(run('--restart')).toMatchObject({ status: 1 });
+    const runAsync = () =>
+      new Promise<number | null>(resolve => {
+        spawn(process.execPath, [CHANGED], { cwd: repo, stdio: 'ignore' }).on(
+          'exit',
+          resolve,
+        );
+      });
+    const codes = await Promise.all([runAsync(), runAsync(), runAsync()]);
+    expect(codes).toEqual([1, 1, 1]);
+    const servers = execFileSync('ps', ['-eo', 'args'], { encoding: 'utf8' })
+      .split('\n')
+      .filter(line => line.includes('--serve') && line.includes(repo));
+    expect(servers).toHaveLength(1);
   });
 
   it('모르는 인자는 lint하지 않고 2로 끝난다', () => {

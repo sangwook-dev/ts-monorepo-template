@@ -407,6 +407,13 @@ async function serve(
       if (!buffer.endsWith('\n')) return;
       const request = requestOf(buffer);
       lastUse = Date.now();
+      // ping은 줄을 서지 않고 바로 답한다 — lint 뒤에 서면 살아 있는 서버가 죽은 것으로 보여 하나 더 뜬다
+      if (request?.type === 'ping') {
+        socket.end(
+          `${JSON.stringify({ state, errors: 0, warnings: 0, text: '' })}\n`,
+        );
+        return;
+      }
       queue = queue.then(async () => {
         if (request?.type === 'stop') {
           socket.end(
