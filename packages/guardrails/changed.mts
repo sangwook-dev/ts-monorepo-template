@@ -427,8 +427,11 @@ async function serve(
       lastUse = Date.now();
       // ping은 줄을 서지 않고 바로 답한다 — lint 뒤에 서면 살아 있는 서버가 죽은 것으로 보여 하나 더 뜬다
       if (request?.type === 'ping') {
+        // 지난번에 연 파일이 사라졌으면(git이 모르는 새 파일을 지우거나 옮긴 것) 다른 상태라고 답한다 — project service는
+        // 프로세스에 하나라 연 파일을 닫을 길이 없으니, 클라이언트가 서버를 새로 띄운다
+        const gone = [...lintedBefore].some(file => !existsSync(file));
         socket.end(
-          `${JSON.stringify({ state, errors: 0, warnings: 0, text: '' })}\n`,
+          `${JSON.stringify({ state: gone ? `${state}:gone` : state, errors: 0, warnings: 0, text: '' })}\n`,
         );
         return;
       }

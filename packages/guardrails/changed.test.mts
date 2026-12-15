@@ -356,6 +356,16 @@ describe('lint-guardrails-changed', () => {
     expect(serverPid()).not.toBe(afterDelete);
   });
 
+  it('git이 모르는 새 파일을 지우면 그 파일을 옛 내용으로 들고 있지 않는다', () => {
+    write('src/c.ts', 'export const c = { n: 1 };\n');
+    write('src/d.ts', "import { c } from './c.ts';\nexport const n = c.n;\n");
+    expect(run('--restart')).toMatchObject({ status: 0 });
+    rmSync(path.join(repo, 'src/c.ts'));
+    const now = run();
+    expect(now.status).toBe(1);
+    expect(now.output).toContain('no-unsafe-member-access');
+  });
+
   it('모르는 인자는 lint하지 않고 2로 끝난다', () => {
     write('bad.js', 'var b = 1;\nexport { b };\n');
     expect(run('src/a.ts')).toMatchObject({ status: 2 });
