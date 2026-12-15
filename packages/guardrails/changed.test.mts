@@ -289,6 +289,53 @@ describe('lint-guardrails-changed', () => {
     expect(servers).toHaveLength(1);
   });
 
+  function serverPid(): string {
+    return execFileSync('ps', ['-eo', 'pid,args'], { encoding: 'utf8' })
+      .split('\n')
+      .filter(line => line.includes('--serve') && line.includes(repo))
+      .map(line => line.trim().split(' ')[0] ?? '')
+      .join(',');
+  }
+
+  it('HEAD·지운 파일·tsconfig가 바뀌면 서버를 다시 띄운다', () => {
+    write('bad.js', 'const b = 1;\nexport { b };\n');
+    run();
+    const first = serverPid();
+    run();
+    expect(serverPid()).toBe(first);
+    touchLater('tsconfig.json');
+    run();
+    const afterTsconfig = serverPid();
+    expect(afterTsconfig).not.toBe(first);
+    rmSync(path.join(repo, 'clean.js'));
+    run();
+    const afterDelete = serverPid();
+    expect(afterDelete).not.toBe(afterTsconfig);
+    execFileSync('git', ['checkout', '-q', 'clean.js', 'tsconfig.json'], {
+      cwd: repo,
+    });
+    execFileSync('git', ['checkout', '-q', '-b', `t${String(Date.now())}`], {
+      cwd: repo,
+    });
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@example.invalid',
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        'next',
+      ],
+      { cwd: repo },
+    );
+    run();
+    expect(serverPid()).not.toBe(afterDelete);
+  });
+
   it('모르는 인자는 lint하지 않고 2로 끝난다', () => {
     write('bad.js', 'var b = 1;\nexport { b };\n');
     expect(run('src/a.ts')).toMatchObject({ status: 2 });

@@ -67,6 +67,6 @@ export default defineConfig([
 호출부터 그것을 써서, 타입 정보 규칙이 있어도 파일 몇 개는 1초 안에 끝난다. 30분 동안 쓰지 않으면 꺼지고, HEAD나 설정 입력
 (`tsconfig*.json`·`package.json`·`pnpm-lock.yaml`·`eslint/` 폴더, `eslint.config.*`에서 import로 닿는 저장소 안의 파일)이 바뀌면
 다시 띄운다. 기본은 오류만 실패로 센다 — 전체 lint에 `--max-warnings 0`을 쓰면 여기에도 같은 값을 준다. `--restart`로 새로 띄우고
-`--stop`으로 끈다.
+`--stop`으로 끈다. gitignore된 생성 파일을 다시 만들었으면 `--restart`한다 — 서버는 git이 보는 바뀐 파일만 다시 연다.
 
 편집 루프용이다. 바뀐 타입이 다른 파일에 만든 위반은 보지 못하므로 관문(pre-push·CI)은 전체 lint로 둔다(ADR 0027).

@@ -16,6 +16,7 @@ status: accepted
   - 바뀐 파일과 지난번에 본 파일을 한 번 돌려 지금 내용으로 다시 연 뒤, 결과는 두 번째에서 낸다. typescript-eslint의 project
     service는 한 번 연 파일을 그때 내용으로 들고 있어서, 한 번만 돌리면 A가 B의 한 단계 전 타입을 본다(2026-12-15 재현 — B를
     `any`로 바꾼 직후 A의 `no-unsafe-*`가 나오지 않고, 되돌린 뒤에 나왔다).
+  - 다시 여는 것은 git이 보는 바뀐 파일뿐이다. gitignore된 생성 파일(타입 선언·코드 생성물)을 다시 만들었으면 `--restart`한다.
   - 기본은 오류만 실패로 센다. `--max-warnings <n>`은 ESLint와 같다.
 - 관문은 그대로 전체 lint다(pre-push·CI의 `pnpm turbo run lint`). 바뀐 파일만 보면 바뀐 타입이 다른 파일에 만든 위반
   (`no-unsafe-*` 같은 타입 정보 규칙)을 보지 못하기 때문이다.
