@@ -347,6 +347,23 @@ function ask(socketPath: string, request: Request): Promise<Reply | undefined> {
   });
 }
 
+/**
+ * 소켓에 붙을 수 없는지(죽은 소켓) — 답이 늦은 것은 살아 있는 것으로 본다. lint의 parse·규칙은 동기라 그동안 서버는 ping에도
+ * 답하지 못한다
+ */
+function refused(socketPath: string): Promise<boolean> {
+  return new Promise(resolve => {
+    const socket = createConnection(socketPath);
+    socket.on('connect', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.on('error', (error: NodeJS.ErrnoException) => {
+      resolve(error.code === 'ECONNREFUSED' || error.code === 'ENOENT');
+    });
+  });
+}
+
 /** 소켓을 연다. 이미 있으면 살아 있는 서버의 것인지 묻고, 죽은 소켓일 때만 지우고 한 번 더 연다 */
 async function listenOnce(
   server: Server,
@@ -362,12 +379,7 @@ async function listenOnce(
     });
   const first = await tryListen();
   if (first === undefined) return true;
-  if (
-    first.code !== 'EADDRINUSE' ||
-    (await ask(socketPath, { type: 'ping' })) !== undefined
-  ) {
-    return false;
-  }
+  if (first.code !== 'EADDRINUSE' || !(await refused(socketPath))) return false;
   unlinkSync(socketPath);
   return (await tryListen()) === undefined;
 }
@@ -435,14 +447,15 @@ async function serve(
         );
         return;
       }
+      // stop도 줄을 서지 않는다 — 새 연결만 막고 소켓을 내려놓아 다음 서버가 바로 뜨게 한다. 도는 lint는 끝까지 답한다
+      if (request?.type === 'stop') {
+        socket.end(
+          `${JSON.stringify({ state, errors: 0, warnings: 0, text: '' })}\n`,
+        );
+        server.close();
+        return;
+      }
       queue = queue.then(async () => {
-        if (request?.type === 'stop') {
-          socket.end(
-            `${JSON.stringify({ state, errors: 0, warnings: 0, text: '' })}\n`,
-          );
-          server.close();
-          return;
-        }
         const reply =
           request?.type === 'lint'
             ? await lint(request.files).catch((error: unknown) => ({
