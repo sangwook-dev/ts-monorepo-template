@@ -68,6 +68,25 @@ export function changedFilesFrom(statusZ: string): string[] {
   return files;
 }
 
+/** `git status --porcelain=v1 -z`에서 사라진 lint 대상 — 지운 파일(스테이징 여부와 상관없이)과 옮기기 전 이름 */
+export function goneFilesFrom(statusZ: string): string[] {
+  const entries = statusZ.split('\0');
+  const gone: string[] = [];
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index] ?? '';
+    if (entry.length < 4) continue;
+    const status = entry.slice(0, 2);
+    if (status.startsWith('R') || status.startsWith('C')) {
+      index += 1;
+      const before = entries[index] ?? '';
+      if (status.startsWith('R') && LINTABLE.test(before)) gone.push(before);
+    }
+    if (status.includes('D') && LINTABLE.test(entry.slice(3)))
+      gone.push(entry.slice(3));
+  }
+  return gone;
+}
+
 function packageNameOf(specifier: string): string {
   const parts = specifier.split('/');
   return specifier.startsWith('@')
@@ -295,10 +314,9 @@ function stateOf(root: string): string {
   ).map(file => `${file}:${String(statSync(path.join(root, file)).mtimeMs)}`);
   const head = headOf(root);
   // 지운 파일은 다시 열 수 없어 project service에 지우기 전 내용으로 남는다 — 지운 파일이 달라지면 서버를 다시 띄운다
-  const deleted = git(root, ['ls-files', '-z', '--deleted'])
-    .split('\0')
-    .filter(file => LINTABLE.test(file))
-    .map(file => `deleted:${file}`);
+  const deleted = goneFilesFrom(
+    git(root, ['status', '--porcelain=v1', '-z', '--untracked-files=no']),
+  ).map(file => `deleted:${file}`);
   return createHash('sha256')
     .update([head, ...deleted, ...lines].join('\n'))
     .digest('hex');

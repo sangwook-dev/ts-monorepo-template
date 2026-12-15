@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   changedFilesFrom,
+  goneFilesFrom,
   configInputs,
   optionsOf,
 } from 'lint-guardrails/changed';
@@ -52,6 +53,25 @@ describe('changedFilesFrom', () => {
 
   it('바뀐 것이 없으면 빈 목록', () => {
     expect(changedFilesFrom('')).toEqual([]);
+  });
+});
+
+describe('goneFilesFrom', () => {
+  it('지운 파일(스테이징했든 안 했든)과 옮기기 전 이름을 고른다', () => {
+    const status = [
+      ' D src/a.ts',
+      'D  src/b.ts',
+      'R  src/new.ts',
+      'src/old.ts',
+      ' M src/c.ts',
+      'D  notes.md',
+      '',
+    ].join('\0');
+    expect(goneFilesFrom(status)).toEqual([
+      'src/a.ts',
+      'src/b.ts',
+      'src/old.ts',
+    ]);
   });
 });
 
