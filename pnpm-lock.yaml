@@ -224,9 +224,6 @@ catalogs:
       specifier: ^8.72.1
       version: 8.74.0
 
-overrides:
-  minimatch@10: ^11.0.1
-
 importers:
 
   .:
