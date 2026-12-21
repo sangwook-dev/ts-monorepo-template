@@ -42,11 +42,6 @@
       "addLabels": ["deps-major"]
     },
     {
-      "description": "anthropics/claude-code-action은 저장소 토큰을 쥐는 액션이라 자동 머지하지 않는다 — 사람이 diff를 보고 머지한다",
-      "matchPackageNames": ["anthropics/claude-code-action"],
-      "automerge": false
-    },
-    {
       "description": "[upgrade-gate] typescript: typescript-eslint가 새 TypeScript를 아직 지원하지 않는다 — upgrade-gates.json에서 생성(손으로 고치지 않는다)",
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<7.0.2"

@@ -33,7 +33,7 @@
 - [0005](docs/adr/0005-shared-domain-engine.md) 클라이언트는 여럿, 규칙과 계산은 공유 도메인에만
 - [0006](docs/adr/0006-toolchain-and-supply-chain.md) 도구 버전 제약과 공급망 보수
 - [0007](docs/adr/0007-rules-only-in-config.md) 규칙은 설정 파일에서만 바꾼다: 인라인 eslint 주석 금지
-- [0008](docs/adr/0008-automated-dependency-updates.md) 의존성은 Renovate가 늘 최신으로 따라간다
+- ~~[0008](docs/adr/0008-automated-dependency-updates.md) 의존성은 Renovate가 늘 최신으로 따라간다~~ → 0028
 - [0009](docs/adr/0009-upgrade-gates.md) 생태계가 못 따라온 새 버전은 관문으로 막고, 따라오면 자동으로 푼다
 - [0010](docs/adr/0010-domain-modules-by-noun.md) 계산의 자리는 쓰는 곳의 수가 아니라 어느 명사의 규칙인가로 정한다
 - [0011](docs/adr/0011-domain-side-effect-free.md) 도메인은 불러오기만 해서 일어나는 일이 없다
@@ -53,6 +53,7 @@
 - [0025](docs/adr/0025-unchecked-zod-schemas.md) 검사 없이 출력 타입을 주장하는 zod 스키마(`z.custom`·`z.any`·`z.string<T>()`)도 lint로 막는다
 - [0026](docs/adr/0026-type-flags-guarded-by-compile-probes.md) return 뒤의 코드를 tsc 오류로 보고, tsconfig 프리셋의 엄격 플래그는 템플릿의 가드 테스트가 컴파일 탐침으로 지킨다
 - [0027](docs/adr/0027-changed-files-lint-for-edit-loop.md) 고치는 동안은 띄워 둔 ESLint로 바뀐 파일만 보고, 관문은 전체 lint로 둔다
+- [0028](docs/adr/0028-claude-code-action-automerged-too.md) 의존성은 Renovate가 늘 최신으로 따라가고, anthropics/claude-code-action도 예외 없이 자동 머지한다
 
 <!-- adr-index:end -->
 

@@ -89,7 +89,7 @@ jobs:
             pnpm-workspace.yaml의 overrides는 pnpm audit을 깨끗하게 하는 데만 쓴다.
             0. 버전(package.json·catalog 범위, lockfile 해석)을 올리는 것은 지금 `pnpm audit`에 걸린 advisory를 풀 때뿐이다.
                override를 지우거나 정리하려고 버전을 올리지 않는다 — 버전을 따라가는 것은 Renovate의 일이고, Renovate는 갓 나온
-               릴리스를 14일 기다린다(ADR 0008). 아래 1의 임시 override 트릭도 살아 있는 advisory에만 쓴다.
+               릴리스를 14일 기다린다(ADR 0028). 아래 1의 임시 override 트릭도 살아 있는 advisory에만 쓴다.
             1. 새 audit 이슈는 먼저 범위 안에서 풀리는지 본다:
                - 직접 의존성이면 해당 package.json(또는 catalog)에서 범위 안 최신으로 올린다
                - 전이 의존성이면 임시 override 트릭: override를 잠깐 추가 → `pnpm install --lockfile-only` → override 제거 →
