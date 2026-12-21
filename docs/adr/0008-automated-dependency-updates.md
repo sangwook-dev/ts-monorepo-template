@@ -1,6 +1,7 @@
 ---
 date: 2026-11-09
-status: accepted
+status: superseded
+superseded_by: 0028
 ---
 
 # 의존성은 Renovate가 늘 최신으로 따라간다

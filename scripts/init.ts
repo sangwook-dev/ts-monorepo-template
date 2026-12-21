@@ -112,6 +112,7 @@ const DEPS_AUTOMATION: Module = {
     '.github/scripts/publish-bot-pr.test.sh',
     'docs/adr/0008-automated-dependency-updates.md',
     'docs/adr/0009-upgrade-gates.md',
+    'docs/adr/0028-claude-code-action-automerged-too.md',
   ],
   rootScripts: ['gates'],
 };
