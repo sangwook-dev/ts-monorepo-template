@@ -25,7 +25,7 @@ catalog:
   zod: ^4.6.7
 
   # 런타임
-  hono: ^4.13.16
+  hono: ^5.0.0
 
   # 빌드 · 테스트
   prettier: ^3.9.10
