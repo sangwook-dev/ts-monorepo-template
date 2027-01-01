@@ -54,6 +54,7 @@
 - [0026](docs/adr/0026-type-flags-guarded-by-compile-probes.md) return 뒤의 코드를 tsc 오류로 보고, tsconfig 프리셋의 엄격 플래그는 템플릿의 가드 테스트가 컴파일 탐침으로 지킨다
 - [0027](docs/adr/0027-changed-files-lint-for-edit-loop.md) 고치는 동안은 띄워 둔 ESLint로 바뀐 파일만 보고, 관문은 전체 lint로 둔다
 - [0028](docs/adr/0028-claude-code-action-automerged-too.md) 의존성은 Renovate가 늘 최신으로 따라가고, anthropics/claude-code-action도 예외 없이 자동 머지한다
+- [0029](docs/adr/0029-shared-format-and-tsconfig.md) 코드 모양(prettier)과 tsconfig 프리셋도 lint-guardrails가 나눠 주고, 저장소에는 복사본 대신 이름만 적는다
 
 <!-- adr-index:end -->
 

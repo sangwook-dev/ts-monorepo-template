@@ -1,5 +1,5 @@
 {
-  "extends": "@app/tsconfig/lib.json",
+  "extends": "lint-guardrails/tsconfig/lib.json",
   "compilerOptions": {
     // 서버는 Node에서 돈다. src의 node:* 사용은 eslint.config.mts가 조립 지점·테스트로만 제한한다.
     "types": ["node"],

@@ -9,5 +9,5 @@
     "rootDir": ".",
     "outDir": "dist"
   },
-  "include": ["index.mts", "changed.mts"]
+  "include": ["index.mts", "changed.mts", "prettier.mts"]
 }

@@ -7,7 +7,7 @@ status: accepted
 
 ## 결정
 
-- 프리셋(`packages/tsconfig/base.json`)에 `allowUnreachableCode: false`를 더한다. `return`·`throw` 뒤의 코드가 tsc 오류다.
+- 프리셋(`lint-guardrails/tsconfig/base.json`)에 `allowUnreachableCode: false`를 더한다. `return`·`throw` 뒤의 코드가 tsc 오류다.
 - 가드 테스트(`lint-guardrails`의 `guards.test.mts`)가 프리셋의 플래그마다 "그 플래그가 막는 코드"를 컴파일해 tsc 오류 코드를 본다.
   - 프로젝트(루트와 패키지의 `tsconfig.json` — `check-types`가 읽는 것)마다, 그 프로젝트가 실제로 받는 옵션으로 컴파일한다.
     프리셋에서 끄면 모든 프로젝트에서, 한 패키지의 tsconfig에서 덮으면 그 프로젝트에서 실패한다.

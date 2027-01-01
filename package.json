@@ -21,7 +21,6 @@
   },
   "devDependencies": {
     "lint-guardrails": "workspace:*",
-    "@app/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:lint",
     "jiti": "catalog:lint",
@@ -30,6 +29,7 @@
     "turbo": "^2.11.10",
     "typescript": "catalog:"
   },
+  "prettier": "lint-guardrails/prettier",
   "packageManager": "pnpm@12.30.1",
   "engines": {
     "node": ">=26.13.0"

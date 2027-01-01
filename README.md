@@ -30,7 +30,7 @@ AI 에이전트가 작업해도 구조가 무너지지 않는 TypeScript 모노�
    | `db`     | `apps/api`의 SqlClient·마이그레이션·SQL 저장소, PGlite 테스트, 관련 ADR           |
    | `claude` | Claude 워크플로(PR 코드 리뷰·`@claude` 멘션·CI 자동 수정), `.claude/`             |
 
-   도메인·lint 규칙과 가드 테스트·tsconfig·ADR 색인·lefthook·CI는 늘 남는다. 의존성 자동화(Renovate·업그레이드 관문·
+   도메인·`lint-guardrails` 의존성(lint 규칙·코드 모양·tsconfig 프리셋)·ADR 색인·lefthook·CI는 늘 남는다. 의존성 자동화(Renovate·업그레이드 관문·
    주간 의존성 점검)는 이 템플릿 저장소 자신을 최신으로 유지하는 데만 쓰고, 초기화 때 늘 지워진다. 어떤 조합으로 시작해도 처음부터 검사가
    통과하는지는 이 템플릿의 CI(`template-init.yml`)가 조합마다 init을 돌려 확인한다. 초기화가 끝나면 이 절과 init
    스크립트는 지워진다.
@@ -62,7 +62,7 @@ AI 에이전트가 작업해도 구조가 무너지지 않는 TypeScript 모노�
   문자열 — typescript-eslint의 타입 정보 규칙(`recommendedTypeChecked`), 모든 TS 파일(파일째 막히는 선언 파일은 뺀다)
 - lint 설정이 실제로 막는지 — 공유 패키지 `lint-guardrails`의 가드 테스트가 위반을 넣어 확인한다(양성 대조 포함)
 - 상대 경로 import 금지(`#/` 별칭·패키지 이름만) — `no-restricted-imports`
-- 엄격 타입(`noUncheckedIndexedAccess`·`exactOptionalPropertyTypes` 등) — `packages/tsconfig/base.json`
+- 엄격 타입(`noUncheckedIndexedAccess`·`exactOptionalPropertyTypes` 등) — 공유 패키지의 프리셋 `lint-guardrails/tsconfig/base.json`
 - 결정 기록(ADR) 색인이 AGENTS.md와 맞는다 — 테스트 + 커밋 hook
 - 문서·주석에 백틱으로 적은 저장소 경로(`apps/`·`packages/`·`docs/` 등)가 실제로 있다 — 파일을 옮기면 가리키는 글이 낡지 않게, 테스트
 - 문서·주석이 가리킨 결정("ADR 번호")이 있고 대체되지 않았다 — 결정을 대체하면 가리키는 글이 낡지 않게, 테스트
@@ -84,8 +84,7 @@ AI 에이전트가 작업해도 구조가 무너지지 않는 TypeScript 모노�
 ## 구조
 
 - `packages/domain` — 엔티티·순수 규칙(zod만 의존). 서버와 클라이언트가 같이 쓴다
-- `lint-guardrails`(npm) — 공통 lint 규칙 + `layers()` 경계 헬퍼 + 가드 테스트. 템플릿 저장소의 packages/guardrails에서만 고치고, 만든 저장소는 의존성을 올려 받는다(ADR 0021)
-- `packages/tsconfig` — 공통 tsconfig 프리셋
+- `lint-guardrails`(npm) — 공통 lint 규칙 + `layers()` 경계 헬퍼 + tsconfig 프리셋 + prettier 설정 + 가드 테스트. 템플릿 저장소의 packages/guardrails에서만 고치고, 만든 저장소는 의존성을 올려 받는다(ADR 0021·0029)
 - `packages/docs-index` — `docs/adr` → AGENTS.md 결정 색인 생성·검사, 문서·주석이 가리키는 것(저장소 경로·ADR 번호) 검사
 - `docs/adr` — 설계 결정 기록
 

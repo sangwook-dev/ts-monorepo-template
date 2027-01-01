@@ -19,7 +19,6 @@
   },
   "devDependencies": {
     "lint-guardrails": "workspace:*",
-    "@app/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@types/semver": "^7.7.1",
     "typescript": "catalog:",

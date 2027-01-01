@@ -1,8 +1,8 @@
 {
   "name": "lint-guardrails",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
-  "description": "규칙을 문서가 아니라 lint로 강제하는 공통 ESLint 설정 — 타입 우회 금지, 레이어 경계(layers), 부작용 없는 도메인(domainLayers). 소비 저장소의 eslint.config.ts가 base를 펼치고 자기 표만 얹는다.",
+  "description": "규칙을 문서가 아니라 lint로 강제하는 공통 ESLint 설정 — 타입 우회 금지, 레이어 경계(layers), 부작용 없는 도메인(domainLayers). 소비 저장소의 eslint.config.ts가 base를 펼치고 자기 표만 얹는다. 공통 prettier 설정과 tsconfig 프리셋도 담는다.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -19,7 +19,12 @@
       "./changed": {
         "types": "./dist/changed.d.mts",
         "default": "./dist/changed.mjs"
-      }
+      },
+      "./prettier": {
+        "types": "./dist/prettier.d.mts",
+        "default": "./dist/prettier.mjs"
+      },
+      "./tsconfig/*.json": "./tsconfig/*.json"
     },
     "bin": {
       "lint-guardrails-changed": "./dist/changed.mjs"
@@ -27,13 +32,16 @@
   },
   "exports": {
     ".": "./index.mts",
-    "./changed": "./changed.mts"
+    "./changed": "./changed.mts",
+    "./prettier": "./prettier.mts",
+    "./tsconfig/*.json": "./tsconfig/*.json"
   },
   "bin": {
     "lint-guardrails-changed": "./changed.mts"
   },
   "files": [
     "dist",
+    "tsconfig",
     "README.md"
   ],
   "scripts": {
@@ -51,13 +59,19 @@
     "typescript-eslint": "catalog:lint"
   },
   "peerDependencies": {
-    "eslint": "catalog:lint"
+    "eslint": "catalog:lint",
+    "prettier": ">=3.4"
+  },
+  "peerDependenciesMeta": {
+    "prettier": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "@app/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:lint",
     "jiti": "catalog:lint",
+    "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
