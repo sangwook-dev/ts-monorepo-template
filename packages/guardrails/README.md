@@ -61,17 +61,18 @@ export default defineConfig([
 
 ## prettier와 tsconfig
 
-저장소에 `.prettierrc`를 두지 않고 `package.json`에 이름만 적는다.
+저장소에 `.prettierrc`를 두지 않고 `package.json`에 이름만 적는다. prettier는 3.4 이상을 쓴다 — 그보다 낮으면 새 Node에서
+설정을 읽지 못하고 경고만 낸 채 기본 모양으로 맞춘다.
 
 ```json
 { "prettier": "lint-guardrails/prettier" }
 ```
 
-고칠 것이 있으면 `package.json`의 `prettier`를 지우고, 대신 `prettier.config.js`에서 펼쳐 덮는다. 둘 다 두면 prettier는
+고칠 것이 있으면 `package.json`의 `prettier`를 지우고, 대신 `prettier.config.mjs`에서 펼쳐 덮는다. 둘 다 두면 prettier는
 `package.json`만 읽고 덮은 것을 조용히 무시한다.
 
 ```js
-// prettier.config.js
+// prettier.config.mjs
 import shared from 'lint-guardrails/prettier';
 
 export default {

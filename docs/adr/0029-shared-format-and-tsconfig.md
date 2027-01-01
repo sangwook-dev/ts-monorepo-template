@@ -9,7 +9,7 @@ status: accepted
 
 - prettier 설정은 `lint-guardrails/prettier`, tsconfig 프리셋은 `lint-guardrails/tsconfig/base.json`·`lint-guardrails/tsconfig/lib.json`이다. 템플릿 안에서도 같은 이름으로 쓴다.
 - 저장소에는 `.prettierrc.json`과 tsconfig 프리셋 패키지를 두지 않는다. `package.json`에 `"prettier": "lint-guardrails/prettier"`, tsconfig에 `"extends": "lint-guardrails/tsconfig/base.json"`만 적는다.
-- 저장소마다 다른 것은 공유 설정을 펼친 `prettier.config.js`나 그 저장소의 tsconfig에 다른 것만 적는다. `prettier.config.js`를 두면 `package.json`의 `prettier`는 지운다 — 둘 다 있으면 prettier는 `package.json`만 읽는다(https://prettier.io/docs/configuration, 2027-01-01 확인).
+- 저장소마다 다른 것은 공유 설정을 펼친 `prettier.config.mjs`나 그 저장소의 tsconfig에 다른 것만 적는다. `prettier.config.mjs`를 두면 `package.json`의 `prettier`는 지운다 — 둘 다 있으면 prettier는 `package.json`만 읽는다(https://prettier.io/docs/configuration, 2027-01-01 확인).
 - 프리셋에 플래그를 더하거나 모양을 바꾸면 통과하던 저장소가 실패할 수 있으니 가운데 판을 올린다(ADR 0021의 버전 규칙과 같다).
 - 나누지 않는 것: `.gitignore`·`.prettierignore`·`.tool-versions`는 다른 파일을 불러오지 못하고, `lefthook.yml`은 저장소마다 돌리는 검사가 다르다.
 
