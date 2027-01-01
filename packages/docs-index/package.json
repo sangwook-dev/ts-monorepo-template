@@ -18,7 +18,6 @@
   },
   "devDependencies": {
     "lint-guardrails": "workspace:*",
-    "@app/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

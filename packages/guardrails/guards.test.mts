@@ -10,7 +10,9 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { layers, moduleFolderProblems, repoRootFrom } from 'lint-guardrails';
+import sharedFormat from 'lint-guardrails/prettier';
 import { ESLint } from 'eslint';
+import { resolveConfig } from 'prettier';
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -806,7 +808,7 @@ describe('타입 정보를 쓰는 규칙', () => {
   });
 });
 
-// tsconfig 프리셋(packages/tsconfig/base.json)의 엄격 플래그 — 하나씩 꺼도 지금 코드의 tsc·lint는 조용하다(strict만 다른 플래그와
+// tsconfig 프리셋(packages/guardrails/tsconfig/base.json)의 엄격 플래그 — 하나씩 꺼도 지금 코드의 tsc·lint는 조용하다(strict만 다른 플래그와
 // 맞물려 시끄럽다). 플래그 목록을 여기 다시 적지 않고, 플래그가 막는 코드를 프로젝트마다 실제 옵션으로 컴파일해 본다 — 프리셋에서
 // 끄면 모든 프로젝트에서, 한 패키지의 tsconfig에서 덮으면 그 프로젝트에서 실패한다. noFallthroughCasesInSwitch는 꺼도 lint의
 // no-fallthrough가 같은 코드를 막아 탐침을 두지 않는다
@@ -1149,4 +1151,20 @@ describe.skipIf(
       ),
     ).toEqual([]);
   });
+});
+
+// 코드 모양은 package.json의 `"prettier": "lint-guardrails/prettier"`로 받는다(ADR 0029). 이름이 풀리지 않거나 저장소에 복사본이 다시
+// 생기면 prettier는 조용히 다른 모양으로 맞춘다
+describe('공유 prettier 설정', () => {
+  it.each(['package.json', 'scripts/init.ts', 'packages/domain/package.json'])(
+    '%s에 공유 설정이 그대로 걸린다',
+    async file => {
+      expect(
+        await resolveConfig(path.join(ROOT, file), {
+          editorconfig: true,
+          useCache: false,
+        }),
+      ).toEqual(sharedFormat);
+    },
+  );
 });

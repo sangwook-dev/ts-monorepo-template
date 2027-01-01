@@ -7,6 +7,8 @@
   검사 없이 타입을 주장하는 zod 스키마(`z.custom`·`z.any`·`z.string<T>()`) 금지, 타입 정보를 쓰는 규칙, 상대 경로 import 금지
 - `layers(packageDir, list)` — 폴더 단위 레이어 경계(기본 금지, 허용만 나열)
 - `domainLayers(packageDir, modules)`·`noTopLevelEffects` — 명사 모듈 도메인과 부작용 없는 코드
+- `lint-guardrails/prettier` — 공통 코드 모양, `lint-guardrails/tsconfig/base.json`·`lib.json` — 엄격 플래그를 켠 tsconfig 프리셋(아래
+  "prettier와 tsconfig")
 - 명령 `lint-guardrails-changed` — 고치는 동안 바뀐 파일만, 띄워 둔 ESLint로 lint한다(아래 "바뀐 파일만 lint하기")
 
 ## 쓰기
@@ -55,6 +57,34 @@ export default defineConfig([
   ...base,
   { rules: STRICTER_THAN_SHARED },
 ]);
+```
+
+## prettier와 tsconfig
+
+저장소에 `.prettierrc`를 두지 않고 `package.json`에 이름만 적는다. 고칠 것이 있을 때만 `prettier.config.js`에서 펼쳐 덮는다.
+
+```json
+{ "prettier": "lint-guardrails/prettier" }
+```
+
+```js
+// prettier.config.js
+import shared from 'lint-guardrails/prettier';
+
+export default {
+  ...shared,
+  overrides: [{ files: '*.md', options: { proseWrap: 'never' } }],
+};
+```
+
+tsconfig는 프리셋을 상속하고, 런타임 타입(`types`)과 그 저장소만의 것만 적는다. TypeScript 6 기준이고, `include`의 기본은 상속한
+tsconfig 옆의 `src`다.
+
+```json
+{
+  "extends": "lint-guardrails/tsconfig/base.json",
+  "compilerOptions": { "types": ["node"] }
+}
 ```
 
 ## 바뀐 파일만 lint하기
