@@ -30,7 +30,7 @@ AI 에이전트가 작업해도 구조가 무너지지 않는 TypeScript 모노�
    | `db`     | `apps/api`의 SqlClient·마이그레이션·SQL 저장소, PGlite 테스트, 관련 ADR           |
    | `claude` | Claude 워크플로(PR 코드 리뷰·`@claude` 멘션·CI 자동 수정), `.claude/`             |
 
-   도메인·lint 규칙과 가드 테스트·tsconfig·ADR 색인·lefthook·CI는 늘 남는다. 의존성 자동화(Renovate·업그레이드 관문·
+   도메인·`lint-guardrails` 의존성(lint 규칙·코드 모양·tsconfig 프리셋)·ADR 색인·lefthook·CI는 늘 남는다. 의존성 자동화(Renovate·업그레이드 관문·
    주간 의존성 점검)는 이 템플릿 저장소 자신을 최신으로 유지하는 데만 쓰고, 초기화 때 늘 지워진다. 어떤 조합으로 시작해도 처음부터 검사가
    통과하는지는 이 템플릿의 CI(`template-init.yml`)가 조합마다 init을 돌려 확인한다. 초기화가 끝나면 이 절과 init
    스크립트는 지워진다.

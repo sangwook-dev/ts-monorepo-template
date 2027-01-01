@@ -1,6 +1,6 @@
 # lint-guardrails
 
-규칙을 문서가 아니라 lint로 강제하는 공통 ESLint 설정이다. 결정과 이유는
+규칙을 문서가 아니라 lint로 강제하는 공통 ESLint 설정과, 함께 쓰는 prettier 설정·tsconfig 프리셋이다. 결정과 이유는
 [ts-monorepo-template의 ADR](https://github.com/sangwook-dev/ts-monorepo-template/tree/main/docs/adr)에 있다.
 
 - `base` — 타입 오류를 덮는 문법(단언·타입 서술·확정 대입·오버로드·앰비언트 선언·`@ts-expect-error`·인라인 eslint 주석)과
@@ -61,11 +61,14 @@ export default defineConfig([
 
 ## prettier와 tsconfig
 
-저장소에 `.prettierrc`를 두지 않고 `package.json`에 이름만 적는다. 고칠 것이 있을 때만 `prettier.config.js`에서 펼쳐 덮는다.
+저장소에 `.prettierrc`를 두지 않고 `package.json`에 이름만 적는다.
 
 ```json
 { "prettier": "lint-guardrails/prettier" }
 ```
+
+고칠 것이 있으면 `package.json`의 `prettier`를 지우고, 대신 `prettier.config.js`에서 펼쳐 덮는다. 둘 다 두면 prettier는
+`package.json`만 읽고 덮은 것을 조용히 무시한다.
 
 ```js
 // prettier.config.js
@@ -78,12 +81,14 @@ export default {
 ```
 
 tsconfig는 프리셋을 상속하고, 런타임 타입(`types`)과 그 저장소만의 것만 적는다. TypeScript 6 기준이고, `include`의 기본은 상속한
-tsconfig 옆의 `src`다.
+tsconfig 옆의 `src`다. `eslint.config.ts`처럼 `src` 밖에 있는 TS 파일은 `include`에 적는다 — 어느 tsconfig에도 없는 파일은 lint가
+파싱 오류로 멈춘다.
 
 ```json
 {
   "extends": "lint-guardrails/tsconfig/base.json",
-  "compilerOptions": { "types": ["node"] }
+  "compilerOptions": { "types": ["node"] },
+  "include": ["src", "eslint.config.ts"]
 }
 ```
 

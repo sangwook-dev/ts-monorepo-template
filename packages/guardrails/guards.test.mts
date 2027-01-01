@@ -1153,8 +1153,8 @@ describe.skipIf(
   });
 });
 
-// 코드 모양은 package.json의 `"prettier": "lint-guardrails/prettier"`로 받는다(ADR 0029). 이름이 풀리지 않거나 저장소에 복사본이 다시
-// 생기면 prettier는 조용히 다른 모양으로 맞춘다
+// 코드 모양은 package.json의 `"prettier": "lint-guardrails/prettier"`로 받는다(ADR 0029). 그 줄이 지워지거나 하위 폴더에
+// `.prettierrc`가 생기면 prettier는 조용히 다른 모양으로 맞춘다
 describe('공유 prettier 설정', () => {
   it.each(['package.json', 'scripts/init.ts', 'packages/domain/package.json'])(
     '%s에 공유 설정이 그대로 걸린다',
